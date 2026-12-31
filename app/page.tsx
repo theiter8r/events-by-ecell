@@ -7,8 +7,8 @@ import {
   MapPin,
   CalendarDays,
 } from "lucide-react";
-import { site } from "./data";
-import { fmt, price, type Show } from "./models";
+import { landing } from "./data";
+import { eventHref, eventTime, price, type Show } from "./models";
 import { Cards } from "./event-cards";
 import { LiveGradient } from "./live-gradient";
 import "./landing.css";
@@ -21,7 +21,7 @@ function Pass({ event }: { event?: Show }) {
   return (
     <Link
       className="pass-link"
-      href={event ? "/events/" + event.id : "/clubs"}
+      href={event ? eventHref(event) : "/clubs"}
       aria-label={event ? "View " + event.name : "Explore campus clubs"}
     >
       <div className="metal-pass">
@@ -38,7 +38,7 @@ function Pass({ event }: { event?: Show }) {
             <>
               <span>
                 <CalendarDays />
-                {fmt(event.date)} · {event.starts} IST
+                {eventTime(event)}
               </span>
               <span>
                 <MapPin />
@@ -54,7 +54,7 @@ function Pass({ event }: { event?: Show }) {
         <div className="tear">
           <span>{event ? price(event.price) : "E-Cell"}</span>
           <i />
-          <b>ADMIT ONE</b>
+          <b>{event?.registrationUrl ? "TEAM" : "ADMIT ONE"}</b>
         </div>
       </div>
     </Link>
@@ -62,9 +62,9 @@ function Pass({ event }: { event?: Show }) {
 }
 
 export default async function Home() {
-  const { user, events, now, clubs } = await site(false);
+  const { user, events, now, clubs } = await landing();
   const upcoming = events.filter(
-    (e) => e.published && e.date + "T" + e.starts > now,
+    (e) => e.published && (!e.date || e.date + "T" + e.starts > now),
   );
   const featured = upcoming.find((e) => e.remaining > 0);
   const wallet = user.email ? "/tickets" : "/login";
@@ -113,8 +113,8 @@ export default async function Home() {
                 <em>after class.</em>
               </h1>
               <p>
-                From founder talks to live gigs, find your next campus event and
-                grab a ticket.
+                Explore campus events, meet the clubs behind them and register
+                with your team.
               </p>
               <div className="hero-links">
                 <Link href="/events" className="land-btn solid">

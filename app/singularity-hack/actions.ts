@@ -1,9 +1,10 @@
 "use server";
+import { reconcileTeam } from "./payment";
 import { scrypt, randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 const derive = promisify(scrypt);
 import { query, hostedDemo, transaction } from "../db";
-import { validate, type Team } from "./rules";
+import { teamNameSchema, validate, type Team } from "./rules";
 
 async function credentials(name: string, code: string) {
   if (
@@ -22,6 +23,9 @@ export async function openTeam(
 ): Promise<Team | null> {
   const args = await credentials(name, code);
   if (!args) return null;
+  return readTeam(name, args);
+}
+async function readTeam(name: string, args: string[]) {
   // Serialize attempts for a team across all Vercel instances.
   return transaction(async (q) => {
     const [attempt] = await q(
@@ -48,7 +52,7 @@ export async function openTeam(
       [name],
     );
     const [team] = await q<Team>(
-      "select original,response,revision,(select state from singularity_payments where team=name and state!='Failed' order by (state='Confirmed') desc limit 1) as status from singularity_teams where name=$1",
+      "select original,response,revision,p.state as status,p.method from singularity_teams t left join singularity_payments p on p.team=t.name and p.state in ('Pending','Confirmed','Review') where t.name=$1",
       [name],
     );
     return team ?? null;
@@ -60,32 +64,65 @@ export async function saveTeam(
   revision: number,
   input: unknown,
 ) {
-  const team = await openTeam(name, code);
+  const args = await credentials(name, code);
+  const team = args && (await readTeam(name, args));
   if (!team) return "Check your team and code.";
   const entry = validate(input, team.original.length);
   if (!entry)
     return "Check the phone, track and roster. Each participant must have a distinct name.";
   if (team.status)
     return "Payment has started. Your track and roster are locked.";
-  if (team.revision === revision) {
-    const rows = await query(
-      "update singularity_teams set response=$3::jsonb,revision=revision+1,updated_at=now() where name=$1 and code_hash=$2 and revision=$4 and not exists(select 1 from singularity_payments where team=$1 and state!='Failed') returning revision",
-      [...(await credentials(name, code))!, JSON.stringify(entry), revision],
+  return writeResponse(args, revision, entry.teamName, entry);
+}
+
+export async function renameTeam(
+  name: string,
+  code: string,
+  revision: number,
+  value: string,
+) {
+  const args = await credentials(name, code);
+  if (!args || !(await readTeam(name, args))?.response)
+    return "Reopen your team to change its name.";
+  const result = teamNameSchema.safeParse(value);
+  if (!result.success)
+    return "Enter a team name with at least one letter or number.";
+  return writeResponse(args, revision, result.data);
+}
+
+// The registered name is also the code salt and payment key. Only change the public name.
+async function writeResponse(
+  args: string[],
+  revision: number,
+  teamName?: string,
+  entry?: Team["response"],
+) {
+  return transaction(async (q) => {
+    if (teamName && teamName !== args[0]) {
+      // Serialize competing claims for the same name across app instances.
+      await q("select pg_advisory_xact_lock(hashtext(lower($1)))", [teamName]);
+      const taken = await q(
+        "select 1 from singularity_teams where name<>$1 and (lower(name)=lower($2) or lower(response->>'teamName')=lower($2)) limit 1",
+        [args[0], teamName],
+      );
+      if (taken.length)
+        return "That team name is already taken. Choose another.";
+    }
+    const rows = await q(
+      entry
+        ? "update singularity_teams set response=$3::jsonb,revision=revision+1,updated_at=now() where name=$1 and code_hash=$2 and revision=$4 and not exists(select 1 from singularity_payments where team=$1 and state!='Failed') returning revision"
+        : "update singularity_teams set response=jsonb_set(response,'{teamName}',to_jsonb($3::text)),revision=revision+1,updated_at=now() where name=$1 and code_hash=$2 and revision=$4 and response is not null returning revision",
+      [...args, entry ? JSON.stringify(entry) : teamName, revision],
     );
-    if (rows.length) return "";
-  }
-  return "The roster was updated elsewhere. Reopen your team to load the latest version.";
+    return rows.length
+      ? ""
+      : "Your team was updated elsewhere. Reopen it to load the latest version.";
+  });
 }
 
 import { paymentQR } from "./qr";
 import { identity } from "../data";
 import { revalidatePath } from "next/cache";
-export async function availability() {
-  if (hostedDemo) return [];
-  return query<{ track: string; remaining: number }>(
-    "select t.track, (20-count(p.id))::int remaining from singularity_tracks t left join singularity_payments p on p.track=t.track and (p.state in ('Confirmed','Review') or (p.state='Pending' and (p.method is null or p.expires_at>now()))) group by t.track",
-  );
-}
 export async function payTeam(name: string, code: string, revision: number) {
   if (!(await openTeam(name, code))) return null;
   return transaction(async (q) => {
@@ -148,11 +185,13 @@ export async function submitReference(
   }
 }
 export async function refreshTeam(name: string, code: string) {
-  if (!(await openTeam(name, code))) return null;
-  await query(
-    "update singularity_payments set state='Failed' where team=$1 and method='manual' and state='Pending' and expires_at<=now()",
+  const team = await openTeam(name, code);
+  if (team?.status !== "Pending" || team.method === "manual") return team;
+  const [legacy] = await query(
+    "select id from singularity_payments where team=$1 and method is null and state='Pending'",
     [name],
   );
+  if (legacy) await reconcileTeam(legacy.id);
   return openTeam(name, code);
 }
 export async function reviewPayment(data: FormData) {
@@ -166,4 +205,6 @@ export async function reviewPayment(data: FormData) {
     [String(data.get("id")), state, (await identity()).email],
   );
   revalidatePath("/singularity-hack");
+  revalidatePath("/manage");
+  revalidatePath("/admin");
 }

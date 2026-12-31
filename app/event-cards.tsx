@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { LiveGradient } from "./live-gradient";
-import { fmt, price, type Show } from "./models";
+import { eventHref, eventTime, fmt, price, type Show } from "./models";
 export function Poster({ show: e }: { show: Show }) {
   return (
     <div
@@ -12,7 +12,7 @@ export function Poster({ show: e }: { show: Show }) {
       <span>{e.club} presents</span>
       <b>{e.name}</b>
       <div>
-        {fmt(e.date)} <ArrowUpRight />
+        {e.date ? fmt(e.date) : "Finalists"} <ArrowUpRight />
       </div>
     </div>
   );
@@ -21,13 +21,15 @@ export function Cards({ events }: { events: Show[] }) {
   return (
     <div className="cards">
       {events.map((e) => (
-        <Link className="show" key={e.id} href={"/events/" + e.id}>
+        <Link className="show" key={e.id} href={eventHref(e)}>
           <Poster show={e} />
           <div className="row">
-            <small>
-              {fmt(e.date)} · {e.starts} IST
-            </small>
-            <strong>{e.remaining <= 0 ? "Sold out" : price(e.price)}</strong>
+            <small>{eventTime(e)}</small>
+            <strong>
+              {e.remaining <= 0
+                ? "Sold out"
+                : price(e.price) + (e.registrationUrl ? " / team" : "")}
+            </strong>
           </div>
           <h3>{e.name}</h3>
           <div className="muted">

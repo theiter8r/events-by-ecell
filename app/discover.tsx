@@ -23,7 +23,14 @@ import {
   ScanBarcode,
 } from "lucide-react";
 import { LiveGradient } from "./live-gradient";
-import { fmt, price, type Site, type Show } from "./models";
+import {
+  eventHref,
+  eventTime,
+  fmt,
+  price,
+  type Site,
+  type Show,
+} from "./models";
 import { shift } from "./report";
 
 export function Navigation({
@@ -41,12 +48,6 @@ export function Navigation({
 }) {
   const [open, setOpen] = useState(false);
   const links = [
-    {
-      href: "/singularity-hack",
-      name: "Singularity Hack",
-      Icon: Users,
-      active: page === "singularity-hack",
-    },
     {
       href: "/events",
       name: "Discover",
@@ -154,7 +155,7 @@ export function Navigation({
 const options = ["Upcoming", "Ongoing", "Past", "All", "My events"] as const;
 type Tab = (typeof options)[number];
 export function phase(e: Show, now: string): Tab {
-  if (e.date + "T" + e.starts > now) return "Upcoming";
+  if (!e.date || e.date + "T" + e.starts > now) return "Upcoming";
   return e.date === now.slice(0, 10) ? "Ongoing" : "Past";
 }
 function Filter({
@@ -244,6 +245,7 @@ export function Discover({
       (phase(e, data.now) !== "Upcoming" || e.remaining <= 0)
     )
       return false;
+    if (when && !e.date) return false;
     if (when === "Today" && e.date !== data.today) return false;
     if (when === "This month" && e.date.slice(0, 7) !== data.today.slice(0, 7))
       return false;
@@ -426,7 +428,7 @@ function Spotlight({ events }: { events: Show[] }) {
       >
         <LiveGradient cover={e.artwork} />
       </div>
-      <Link className="feature-link" href={"/events/" + e.id} key={e.id}>
+      <Link className="feature-link" href={eventHref(e)} key={e.id}>
         <div className="feature-info" aria-live="polite">
           <small>
             <i />
@@ -434,7 +436,7 @@ function Spotlight({ events }: { events: Show[] }) {
           </small>
           <h2>{e.name}</h2>
           <p>
-            {fmt(e.date)} · {e.starts} IST · {e.venue}
+            {eventTime(e)} · {e.venue}
           </p>
           <span>
             View event <ArrowRight />
@@ -442,13 +444,13 @@ function Spotlight({ events }: { events: Show[] }) {
         </div>
         <div className="feature-stub" aria-hidden="true">
           <div>
-            <Ticket />
+            {e.registrationUrl ? <Users /> : <Ticket />}
             E-Cell
           </div>
-          <b>{fmt(e.date)}</b>
+          <b>{e.date ? fmt(e.date) : "Finalists"}</b>
           <div>
             {price(e.price)}
-            <ScanBarcode />
+            {e.registrationUrl ? " / team" : <ScanBarcode />}
           </div>
         </div>
       </Link>

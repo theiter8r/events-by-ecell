@@ -1,12 +1,10 @@
 import { identity } from "../../data";
-import { hostedDemo, query } from "../../db";
-import type { Team } from "../rules";
+import { hostedDemo } from "../../db";
+import { teamResponses } from "../responses";
 export async function GET() {
   if (hostedDemo || !(await identity()).admin)
     return new Response(null, { status: 403 });
-  const teams = await query<Team & { name: string; updated_at: string }>(
-    "select name,original,response,(select state from singularity_payments where team=name and state!='Failed' limit 1) as status,updated_at::text from singularity_teams order by lower(name)",
-  );
+  const teams = await teamResponses();
   const rows = [
     [
       "Team",
@@ -22,22 +20,28 @@ export async function GET() {
       "Leader email",
       "Payment",
       "Updated",
+      "Registered team name",
+      "Payment reference",
     ],
-    ...teams.map(({ name, original, response: r, status, updated_at }) => [
-      name,
-      original.length,
-      original.join(" | "),
-      r?.members.length,
-      r?.members[0],
-      r?.phone,
-      r?.members[1],
-      r?.members[2],
-      r?.members[3],
-      r?.track,
-      r?.email,
-      status ?? "Unpaid",
-      updated_at,
-    ]),
+    ...teams.map(
+      ({ name, original, response: r, status, updated_at, payment_id }) => [
+        r?.teamName || name,
+        original.length,
+        original.join(" | "),
+        r?.members.length,
+        r?.members[0],
+        r?.phone,
+        r?.members[1],
+        r?.members[2],
+        r?.members[3],
+        r?.track,
+        r?.email,
+        status ?? "Unpaid",
+        updated_at,
+        name,
+        payment_id,
+      ],
+    ),
   ];
   return new Response(
     rows

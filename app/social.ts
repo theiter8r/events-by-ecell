@@ -21,6 +21,16 @@ export const publicEvent = cache(
   },
 );
 export const pages = {
+  "singularity-hack": [
+    "Singularity",
+    "Hack",
+    "Confirm your finalist team, choose your track and submit your UPI payment reference.",
+  ],
+  "e-cell": [
+    "E-Cell",
+    "Events",
+    "Explore E-Cell events and team registrations.",
+  ],
   home: [
     "Your campus,",
     "after class.",
@@ -45,10 +55,19 @@ export function social(
   const base = new URL(
     process.env.SITE_URL || "https://events-by-ecell.vercel.app",
   );
-  const path = event ? "/events/" + id : page === "home" ? "/" : "/" + page;
+  const path =
+    page === "e-cell"
+      ? "/clubs/E-Cell"
+      : event
+        ? "/events/" + id
+        : page === "home"
+          ? "/"
+          : "/" + page;
   const title = event
     ? event.name + " | Events by E-Cell"
     : {
+        "e-cell": "E-Cell | Events and team registrations",
+        "singularity-hack": "Singularity Hack | Finalist team confirmation",
         home: "Events by E-Cell | Discover campus events",
         events: "Discover events | E-Cell",
         clubs: "Campus clubs | E-Cell",

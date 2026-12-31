@@ -14,7 +14,7 @@ export function AppFrame({
 }) {
   const page = usePathname().split("/")[1];
   const [compact, setCompact] = useState(false);
-  if (!page) return <>{children}</>;
+  if (!page || page === "singularity-hack") return <>{children}</>;
   return (
     <div className={"app-frame" + (compact ? " compact" : "")}>
       <div className="portal navigation">

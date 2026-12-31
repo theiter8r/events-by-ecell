@@ -1,0 +1,31 @@
+import { query } from "../db";
+import { sharedRead } from "../shared-read";
+import type { Show } from "../models";
+
+export const availability = sharedRead(3000, async () => {
+  return query<{ track: string; remaining: number }>(
+    "select t.track, (20-count(p.id))::int remaining from singularity_tracks t left join singularity_payments p on p.track=t.track and (p.state in ('Confirmed','Review') or (p.state='Pending' and (p.method is null or p.expires_at>now()))) group by t.track",
+  );
+});
+
+// Finalist registration has its own roster and checkout, independent of ticket orders.
+export async function withFinalists(events: Show[]) {
+  const slots = await availability();
+  const event: Show = {
+    id: "singularity-hack",
+    club: "E-Cell",
+    name: "Singularity Hack",
+    date: "",
+    starts: "",
+    venue: "Finalists only",
+    description: "Team confirmation",
+    capacity: 80,
+    price: 1000,
+    artwork: 1,
+    published: true,
+    questions: [],
+    remaining: slots.reduce((n, s) => n + s.remaining, 0),
+    registrationUrl: "/singularity-hack",
+  };
+  return [event, ...events];
+}

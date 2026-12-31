@@ -1,3 +1,5 @@
+import { withFinalists } from "./singularity-hack/listing";
+import { sharedRead } from "./shared-read";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { auth } from "./auth/client";
@@ -46,14 +48,35 @@ export const sheetsReady = () =>
     process.env.GOOGLE_PRIVATE_KEY &&
     process.env.GOOGLE_SHEET_ID,
   );
+const readClubs = () => query<Club>("select * from clubs order by name");
+function readEvents(admin: boolean, email: string) {
+  return query<Show & { day: string }>(
+    `select e.*,date::text as day,(capacity-(${occupancy}))::int remaining from events e where published${email ? " or $1 or exists(select from managers where club=e.club and email=$2) or exists(select from orders where event_id=e.id and email=$2)" : ""} order by date,starts`,
+    email ? [admin, email] : [],
+  );
+}
+const publicListings = sharedRead(5000, () =>
+  Promise.all([readClubs(), readEvents(false, "")]),
+);
+export async function landing() {
+  const user = await identity();
+  if (hostedDemo) return demoSite(user, false);
+  const [clubs, events] = await publicListings();
+  return {
+    user,
+    clubs,
+    events: await withFinalists(
+      events.map((row) => ({ ...row, date: row.day })),
+    ),
+    now: new Date(Date.now() + 19800000).toISOString().slice(0, 19),
+  };
+}
 export async function site(work: boolean): Promise<Site> {
   const user = await identity();
   if (hostedDemo) return demoSite(user, work);
-  const clubs = await query<Club>("select * from clubs order by name");
-  const events = await query<Show>(
-    `select e.*,date::text as day,(capacity-(${occupancy}))::int remaining from events e where published or $1 or exists(select from managers where club=e.club and email=$2) or exists(select from orders where event_id=e.id and email=$2) order by date,starts`,
-    [user.admin, user.email],
-  );
+  const [clubs, events] = user.email
+    ? await Promise.all([readClubs(), readEvents(user.admin, user.email)])
+    : await publicListings();
   const bookings = user.email
     ? await query<Booking>(
         `select o.id,o.event_id,o.email,o.attendee,o.amount,o.answers,o.payment_id,t.id ticket,t.status,case when o.state='Pending' and o.created<=now()-interval '15 minutes' then 'Expired' else o.state end state from orders o join events e on e.id=o.event_id left join tickets t on t.order_id=o.id where ${work ? "($1 or exists(select from managers where club=e.club and email=$2))" : "o.email=$2 and $1"} order by o.created desc`,
@@ -63,7 +86,7 @@ export async function site(work: boolean): Promise<Site> {
   const managers =
     work && user.admin ? await query("select * from managers") : [];
   return {
-    events: events.map((row: any) => ({ ...row, date: row.day })),
+    events: events.map((row) => ({ ...row, date: row.day })),
     user,
     clubs,
     bookings,

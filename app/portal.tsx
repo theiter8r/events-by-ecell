@@ -38,11 +38,13 @@ function values(e: FormEvent<HTMLFormElement>) {
   return Object.fromEntries(new FormData(e.currentTarget));
 }
 export default function Portal({
+  review,
   data,
   path,
   next = "/",
 }: {
   data: Site;
+  review?: React.ReactNode;
   path: string[];
   next?: string;
 }) {
@@ -382,6 +384,7 @@ export default function Portal({
         {page === "manage" &&
           (managed.length ? (
             <Workspace
+              review={review}
               data={data}
               clubs={managed.map((c) => c.name)}
               run={run}
@@ -408,18 +411,22 @@ export default function Portal({
   );
 }
 function Workspace({
+  review,
   data,
   clubs,
   run,
   busy,
 }: {
   data: Site;
+  review?: React.ReactNode;
   clubs: string[];
   run: Run;
   busy: boolean;
 }) {
   const { events, bookings, user } = data;
-  const [club, setClub] = useState(clubs[0]),
+  const [club, setClub] = useState(
+      review && clubs.includes("E-Cell") ? "E-Cell" : clubs[0],
+    ),
     [limit, setLimit] = useState(30),
     [editing, edit] = useState<Show | null>(),
     [team, setTeam] = useState(false),
@@ -549,6 +556,7 @@ function Workspace({
           {user.email} · {data.pay}
         </small>
       </div>
+      {club === "E-Cell" && !show && review}
       <div className="cards">
         {[
           [
@@ -567,7 +575,22 @@ function Workspace({
       </div>
       <section className="panel stack">
         <h2>Events</h2>
-        {!list.length && <p>Create your first event above.</p>}
+        {club === "E-Cell" && !show && !data.readOnly && (
+          <div className="row item">
+            <div>
+              <Link href="/singularity-hack">Singularity Hack ↗</Link>
+              <p>Finalist team confirmation · ₹1,000 per team</p>
+            </div>
+            {user.admin && (
+              <Link className="pill" href="/admin#singularity">
+                Responses & overview ↗
+              </Link>
+            )}
+          </div>
+        )}
+        {!list.length && club !== "E-Cell" && (
+          <p>Create your first event above.</p>
+        )}
         {list
           .filter((e) => !show || show.id === e.id)
           .map((e) => (

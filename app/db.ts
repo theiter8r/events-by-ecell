@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import { ca } from "./supabase-ca.json";
+import certificate from "./supabase-ca.json";
 import type { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
 import { sample } from "./report";
@@ -15,7 +15,7 @@ const sql = demo
       ...(new URL(process.env.DATABASE_URL!).hostname.endsWith(
         ".pooler.supabase.com",
       )
-        ? { ssl: { ca, rejectUnauthorized: true } }
+        ? { ssl: { ca: certificate.ca, rejectUnauthorized: true } }
         : {}),
     });
 type Query = <T = any>(statement: string, params?: any[]) => Promise<T[]>;
@@ -175,5 +175,6 @@ export async function transaction<T>(fn: (q: Query) => Promise<T>): Promise<T> {
     fn(async (s, p = []) => (await tx.query<any>(s, p)).rows),
   );
 }
-export const query: Query = (s, p) => transaction((q) => q(s, p));
+export const query: Query = (s, p = []) =>
+  sql ? (sql.unsafe(s, p) as any) : transaction((q) => q(s, p));
 export const occupancy = `(select count(*) from tickets t where t.event_id=e.id and t.status!='Refunded')+(select count(*) from orders o where o.event_id=e.id and o.state='Pending' and o.created>now()-interval '15 minutes')`;

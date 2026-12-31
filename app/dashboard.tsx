@@ -39,7 +39,9 @@ const icons = [LayoutGrid, CalendarDays, Ticket, ChartNoAxesCombined];
 export default function Dashboard({
   data,
   ready,
+  finalists,
 }: {
+  finalists?: React.ReactNode;
   data: Data;
   ready: boolean;
 }) {
@@ -55,7 +57,9 @@ export default function Dashboard({
   const dialog = useRef<HTMLDialogElement>(null);
   const [message, setMessage] = useState(""),
     [link, setLink] = useState("");
-  const clubs = Array.from(new Set(data.events.map((e) => e.club)));
+  const clubs = Array.from(
+    new Set(["E-Cell", ...data.events.map((e) => e.club)]),
+  );
   const r = useMemo(
     () => report(data, { club, event, days }),
     [data, club, event, days],
@@ -272,6 +276,7 @@ export default function Dashboard({
             </button>
           </div>
         </section>
+        {overview && !event && (!club || club === "E-Cell") && finalists}
         {event && (
           <button
             className="chip"

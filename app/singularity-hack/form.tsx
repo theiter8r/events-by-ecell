@@ -3,12 +3,20 @@ import { useState, useEffect } from "react";
 import {
   openTeam,
   saveTeam,
+  renameTeam,
   payTeam,
   refreshTeam,
-  availability,
   submitReference,
 } from "./actions";
-import { tracks, choose, phonePattern, validate, type Team } from "./rules";
+import {
+  teamNameSchema,
+  tracks,
+  choose,
+  phonePattern,
+  validate,
+  type Team,
+} from "./rules";
+import { QRCodeSVG } from "qrcode.react";
 import { paymentQR } from "./qr";
 import { sound } from "../effects";
 
@@ -40,21 +48,53 @@ export default function Form({
   const [reference, setReference] = useState("");
   const [slots, setSlots] = useState<Record<string, number>>({});
   useEffect(() => {
-    if (practice) return;
-    const update = () =>
-      availability()
-        .then((rows) =>
-          setSlots(Object.fromEntries(rows.map((r) => [r.track, r.remaining]))),
-        )
-        .catch(() => {});
+    if (practice || step !== 2) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let controller: AbortController | undefined;
+    async function update() {
+      clearTimeout(timer);
+      controller?.abort();
+      if (document.hidden) return;
+      const request = new AbortController();
+      controller = request;
+      try {
+        const response = await fetch("/api/track-availability", {
+          signal: request.signal,
+          credentials: "omit",
+        });
+        if (response.ok) {
+          const counts = await response.json();
+          if (!request.signal.aborted) setSlots(counts);
+        }
+      } catch {
+        // Checkout always verifies capacity, even if the display is offline.
+      } finally {
+        if (!request.signal.aborted)
+          timer = setTimeout(update, 15000 + Math.random() * 5000);
+      }
+    }
     void update();
-    const timer = setInterval(update, 15000);
-    return () => clearInterval(timer);
-  }, [practice]);
-  const entry = { members: names.slice(0, size), phone, email, track };
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      controller?.abort();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [practice, step]);
+  const [teamName, setTeamName] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const chosenName = teamName.trim().replace(/\s+/g, " ") || name;
+  const entry = {
+    ...(chosenName !== name && { teamName: chosenName }),
+    members: names.slice(0, size),
+    phone,
+    email,
+    track,
+  };
   function load(data: Team) {
     setTeam(data);
     const r = data.response;
+    setTeamName(r?.teamName ?? name);
     setNames(
       r
         ? [
@@ -95,6 +135,28 @@ export default function Form({
         load(result);
         return;
       }
+      if (
+        (step === 1 || renaming) &&
+        chosenName !== name &&
+        !teamNameSchema.safeParse(chosenName).success
+      )
+        return setError(
+          "Enter a team name with at least one letter or number.",
+        );
+      if (renaming && team.response) {
+        const message = practice
+          ? ""
+          : await renameTeam(name, code, team.revision, chosenName);
+        if (message) return setError(message);
+        setTeam({
+          ...team,
+          revision: team.revision + 1,
+          response: { ...team.response, teamName: chosenName },
+        });
+        setTeamName(chosenName);
+        setRenaming(false);
+        return;
+      }
       if (step === 1) {
         if (!validate({ ...entry, track: tracks[0] }, team.original.length))
           return setError(
@@ -108,21 +170,39 @@ export default function Form({
         const message = practice
           ? ""
           : await saveTeam(name, code, team.revision, entry);
-        if (message) return setError(message);
+        if (message) {
+          setStep(1);
+          return setError(message);
+        }
         setTeam({ ...team, revision: team.revision + 1, response: entry });
         setStep(3);
         sound(3, 4);
         return;
       }
       if (practice) {
-        setTeam({ ...team, status: "Confirmed" });
-        sound(4, 4, true);
+        if (!team.status) {
+          setTeam({ ...team, status: "Pending", method: "manual" });
+        } else if (team.status === "Pending") {
+          if (!/^\d{12}$/.test(reference))
+            return setError("Use the 12-digit demo reference 123456789012.");
+          setTeam({ ...team, status: "Review" });
+        } else if (team.status === "Review") {
+          setTeam({ ...team, status: "Confirmed" });
+          sound(4, 4, true);
+        }
         return;
       }
       if (team.status === "Pending" || team.status === "Review") {
-        if (team.status === "Pending" && reference) {
+        if (
+          team.status === "Pending" &&
+          team.method === "manual" &&
+          reference
+        ) {
           const message = await submitReference(name, code, reference);
           if (message) return setError(message);
+          setReference("");
+          setTeam({ ...team, status: "Review" });
+          return;
         }
         const result = await refreshTeam(name, code);
         if (result) load(result);
@@ -136,8 +216,7 @@ export default function Form({
           "Payment unavailable or roster changed. Check the latest status.",
         );
       }
-      const result = await openTeam(name, code);
-      if (result) load(result);
+      setTeam({ ...team, status: "Pending", method: "manual" });
     } catch {
       setError(
         "Could not connect. Reopen your team to check the latest status.",
@@ -146,6 +225,23 @@ export default function Form({
       setBusy(false);
     }
   }
+  const nameField = (
+    <>
+      <label>
+        Team name (optional)
+        <input
+          maxLength={120}
+          value={teamName}
+          placeholder={name}
+          onChange={(e) => setTeamName(e.target.value)}
+        />
+      </label>
+      <p>
+        Keep using {name} and your original code to sign in. Clear this field to
+        restore your registered name.
+      </p>
+    </>
+  );
   const paid = team?.status === "Confirmed",
     pending = team?.status === "Pending" || team?.status === "Review";
   return (
@@ -218,9 +314,12 @@ export default function Form({
           </>
         ) : (
           <>
-            <h2>{name}</h2>
-            {step === 1 ? (
+            <h2>{step === 2 ? chosenName : team.response?.teamName || name}</h2>
+            {renaming ? (
+              nameField
+            ) : step === 1 ? (
               <>
+                {nameField}
                 <p>
                   Select how many people are attending, including your leader.
                   Your registered limit is {team.original.length}.
@@ -313,7 +412,9 @@ export default function Form({
                       checked={track === t}
                       onChange={() => setTrack(t)}
                     />
-                    {t} · {slots[t] ?? 20}/20 available{" "}
+                    {t}
+                    {(practice || slots[t] != null) &&
+                      ` · ${practice ? 20 : slots[t]}/20 available`}{" "}
                     {!practice && !paymentQR[t] && " · Awaiting payment QR"}
                   </label>
                 ))}
@@ -327,18 +428,24 @@ export default function Form({
             ) : (
               <>
                 <h3>
-                  {practice
-                    ? paid
-                      ? "Simulated payment complete"
-                      : "Demo roster ready"
-                    : paid
-                      ? "Payment confirmed"
-                      : pending
-                        ? "Verifying payment"
-                        : team.status === "Review"
-                          ? "Payment under review"
-                          : "Roster saved"}
+                  {paid
+                    ? "Payment confirmed"
+                    : team.status === "Pending"
+                      ? team.method === "manual"
+                        ? "Complete payment"
+                        : "Verifying PayU payment"
+                      : team.status === "Review"
+                        ? "Payment under review"
+                        : "Roster saved"}
                 </h3>
+                {(paid || team.status === "Review") && (
+                  <p role="status">
+                    {!paid &&
+                      "We’ve received your payment reference. Please don’t pay again. "}
+                    Please wait for an email from Builderbase with your next
+                    steps. No ticket will be issued for Singularity Hack.
+                  </p>
+                )}
                 <p>
                   {track} · {size} participants
                 </p>
@@ -353,40 +460,91 @@ export default function Form({
                 <p>
                   {email} · {phone}
                 </p>
-                {!practice && team.status === "Pending" && paymentQR[track] && (
+                {team.status === "Pending" &&
+                  team.method === "manual" &&
+                  paymentQR[track] && (
+                    <div>
+                      {practice ? (
+                        <>
+                          <p>
+                            Demo QR only. No money will be sent. Enter sample
+                            reference <b>123456789012</b>.
+                          </p>
+                          <QRCodeSVG
+                            className="payment-qr"
+                            value={"DEMO ONLY - NO PAYMENT - " + track}
+                            size={292}
+                            minVersion={12}
+                            marginSize={4}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <p>
+                            Your spot is held for 15 minutes from checkout. Pay
+                            ₹1,000 and submit the 12-digit UPI reference before
+                            expiry. If you paid after expiry, contact the
+                            organiser; do not pay again.
+                          </p>
+                          <img
+                            src={paymentQR[track]}
+                            alt={track + " payment QR"}
+                            width={292}
+                            height={292}
+                            className="payment-qr"
+                          />
+                        </>
+                      )}
+                      <label>
+                        UPI transaction reference
+                        <input
+                          value={reference}
+                          onChange={(e) => setReference(e.target.value)}
+                          inputMode="numeric"
+                          maxLength={12}
+                        />
+                      </label>
+                    </div>
+                  )}
+                {practice && team.status === "Review" && (
                   <div>
+                    <h3>Demo organiser review</h3>
                     <p>
-                      Your spot is held for 15 minutes from checkout. Pay ₹1,000
-                      and submit the 12-digit UPI reference before expiry. If
-                      you paid after expiry, contact the organiser; do not pay
-                      again.
+                      {chosenName} · {track} · ₹1,000 · Reference {reference}
                     </p>
-                    <img
-                      src={paymentQR[track]}
-                      alt={track + " payment QR"}
-                      width={280}
-                      style={{ maxWidth: "100%", height: "auto" }}
-                    />
-                    <label>
-                      UPI transaction reference
-                      <input
-                        value={reference}
-                        onChange={(e) => setReference(e.target.value)}
-                        inputMode="numeric"
-                        maxLength={12}
-                      />
-                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTeam({ ...team, status: undefined, method: null });
+                        setReference("");
+                        setError(
+                          "Demo payment rejected. The reservation was released. You can try again.",
+                        );
+                      }}
+                    >
+                      Simulate rejection
+                    </button>
                   </div>
                 )}
                 {!practice && !team.status && !ready && (
                   <p>Payment is still due. Contact the organiser.</p>
                 )}
-                {pending && (
+                {team.status === "Pending" && team.method !== "manual" && (
                   <p>
                     Check the status before trying again. If it stays pending,
                     contact the organiser.
                   </p>
                 )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTeamName(team.response?.teamName || name);
+                    setError("");
+                    setRenaming(true);
+                  }}
+                >
+                  Change team name
+                </button>{" "}
                 <button
                   type="button"
                   disabled={!!team.status}
@@ -412,32 +570,50 @@ export default function Form({
               type="button"
               onClick={() => {
                 setError("");
-                if (step === 2) setStep(1);
+                if (renaming) {
+                  setTeamName(team.response?.teamName || name);
+                  setRenaming(false);
+                } else if (step === 2) setStep(1);
                 else if (practice) location.reload();
                 else location.replace("/singularity-hack");
               }}
             >
-              {step === 2 ? "Back" : practice ? "Reset demo" : "Close team"}
+              {renaming
+                ? "Cancel"
+                : step === 2
+                  ? "Back"
+                  : practice
+                    ? "Reset demo"
+                    : "Close team"}
             </button>
           )}
-          {(step !== 3 ||
+          {(renaming ||
+            step !== 3 ||
             pending ||
             (!team?.status && (practice || ready))) && (
             <button className="advance" type="submit">
               {busy
                 ? "Please wait…"
-                : [
-                    "Open team →",
-                    "Choose track →",
-                    "Save roster →",
-                    practice
-                      ? "Simulate payment →"
-                      : pending
-                        ? team?.status === "Pending" && reference
-                          ? "Submit payment for review"
-                          : "Refresh payment status"
-                        : "Pay ₹1,000 →",
-                  ][step]}
+                : renaming
+                  ? "Save team name"
+                  : [
+                      "Open team →",
+                      "Choose track →",
+                      "Save roster →",
+                      practice
+                        ? team?.status === "Review"
+                          ? "Simulate approval →"
+                          : team?.status === "Pending"
+                            ? "Submit payment for review"
+                            : "Simulate payment →"
+                        : pending
+                          ? team?.status === "Pending" &&
+                            team.method === "manual" &&
+                            reference
+                            ? "Submit payment for review"
+                            : "Refresh payment status"
+                          : "Pay ₹1,000 →",
+                    ][step]}
             </button>
           )}
         </div>

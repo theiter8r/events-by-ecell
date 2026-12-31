@@ -7,6 +7,7 @@ export type Question = {
   newStep?: boolean;
 };
 export type Show = EventRow & {
+  registrationUrl?: string;
   price: number;
   venue: string;
   starts: string;
@@ -46,12 +47,16 @@ export type Site = {
   today: string;
   pay: string;
 };
-export const fmt = (date: string) =>
-  new Date(date).toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+const eventDate = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+export const fmt = (date: string) => eventDate.format(new Date(date));
 export const price = (n: number) =>
   n ? "₹" + n.toLocaleString("en-IN") : "Free";
+
+export const eventHref = (e: Show) => e.registrationUrl ?? "/events/" + e.id;
+export const eventTime = (e: Show) =>
+  e.date ? fmt(e.date) + " · " + e.starts + " IST" : "Team confirmation";

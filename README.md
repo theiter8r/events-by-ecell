@@ -36,7 +36,7 @@ The central dashboard exports a one-way snapshot on demand and replaces all valu
 
 ## Singularity Hack
 
-Use [the demo team](http://localhost:3000/singularity-hack?demo=1) to test the form with code `4242`. The demo runs in the browser and simulates checkout. Reloading clears its changes.
+Use [the demo team](http://localhost:3000/singularity-hack?demo=1) to test the form with code `4242`. The demo runs in the browser. Enter 123456789012 as the sample UPI reference and simulate approval or rejection. The QR contains only demo text. No real payment, registration, email or ticket is created. Reloading clears its changes.
 
 For a private event, apply `singularity.sql` to the event database. The seed script expects 65 lines in `private/rosters.txt`, each with a team name and two to four member names separated by vertical bars. Run `node scripts/seed-singularity.mjs` once, then apply the generated `private/teams.sql` to the database. Share each code from `private/team-codes.csv` only with its team. Keep the entire private directory out of Git and deployments.
 

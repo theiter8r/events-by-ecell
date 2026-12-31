@@ -5,7 +5,16 @@ export const tracks = [
   "FinTech",
   "Environmental",
 ] as const;
+export const teamNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/[\p{L}\p{N}]/u)
+  .regex(/^[^\p{Cc}\u202a-\u202e\u2066-\u2069]+$/u)
+  .transform((value) => value.replace(/\s+/g, " "));
 export type Entry = {
+  teamName?: string;
   members: string[];
   email: string;
   phone: string;
@@ -13,6 +22,7 @@ export type Entry = {
 };
 export type Team = {
   status?: string;
+  method?: string | null;
   original: string[];
   revision: number;
   response: Entry | null;
@@ -21,6 +31,7 @@ export const phonePattern = "(?:\\+91[ ]?)?[6-9][0-9]{9}";
 export function validate(input: unknown, limit: number) {
   const result = z
     .object({
+      teamName: teamNameSchema.optional(),
       members: z
         .array(
           z

@@ -104,3 +104,81 @@ test(
     );
   },
 );
+
+test(
+  "legacy PayU teams and manual reservations expose distinct payment methods",
+  { skip: !demo || hostedDemo },
+  async () => {
+    const name = "Payment method test";
+    const code = "4827";
+    await query(
+      "insert into singularity_teams(name,original,code_hash,response) values($1,$2::jsonb,$3,$4::jsonb)",
+      [
+        name,
+        JSON.stringify(entry.members),
+        scryptSync(code, name, 32).toString("hex"),
+        JSON.stringify(entry),
+      ],
+    );
+    await query(
+      "insert into singularity_payments(id,team,track,amount) values('legacy-method-test',$1,$2,1000)",
+      [name, entry.track],
+    );
+    const legacy = await openTeam(name, code);
+    assert.equal(legacy?.status, "Pending");
+    assert.equal(legacy?.method, null);
+    await query(
+      "update singularity_payments set state='Failed' where team=$1",
+      [name],
+    );
+    const { payTeam, refreshTeam } =
+      await import("../app/singularity-hack/actions");
+    assert.ok(await payTeam(name, code, 0));
+    assert.equal((await refreshTeam(name, code))?.method, "manual");
+  },
+);
+
+test(
+  "team renaming preserves the registered login, locked roster and payment",
+  { skip: !demo || hostedDemo },
+  async () => {
+    const { renameTeam } = await import("../app/singularity-hack/actions");
+    const code = "5912";
+    const name = "Rename test";
+    const other = "Another registered team";
+    for (const team of [name, other]) {
+      await query(
+        "insert into singularity_teams(name,original,code_hash) values($1,$2::jsonb,$3)",
+        [
+          team,
+          JSON.stringify(entry.members),
+          scryptSync(code, team, 32).toString("hex"),
+        ],
+      );
+    }
+    assert.equal(
+      await saveTeam(name, code, 0, { ...entry, teamName: "  New   Name " }),
+      "",
+    );
+    assert.equal((await openTeam(name, code))?.response?.teamName, "New Name");
+    assert.match(
+      await saveTeam(other, code, 0, { ...entry, teamName: "NEW NAME" }),
+      /taken/,
+    );
+    await query(
+      "insert into singularity_payments(id,team,track,amount,state,method) values('rename-test',$1,$2,1000,'Confirmed','manual')",
+      [name, entry.track],
+    );
+    assert.ok(await renameTeam(name, "0000", 1, "Wrong code"));
+    assert.ok(await renameTeam(name, code, 0, "Stale"));
+    assert.ok(await renameTeam(name, code, 1, "  "));
+    assert.match(await renameTeam(name, code, 1, other.toLowerCase()), /taken/);
+    assert.equal(await renameTeam(name, code, 1, "Final Name"), "");
+    const saved = await openTeam(name, code);
+    assert.deepEqual(saved?.response, { ...entry, teamName: "Final Name" });
+    assert.equal(saved?.status, "Confirmed");
+    assert.match(await saveTeam(name, code, 2, entry), /locked/);
+    assert.equal(await renameTeam(name, code, 2, name), "");
+    assert.equal((await openTeam(name, code))?.response?.teamName, name);
+  },
+);
