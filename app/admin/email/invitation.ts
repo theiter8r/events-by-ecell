@@ -37,11 +37,7 @@ const notes = [
   ],
   [
     "Finalists WhatsApp group.",
-    "After verification, we’ll add your team leader. They can then add their teammates.",
-  ],
-  [
-    "Next steps.",
-    "Please wait for an email from Builderbase with your next steps. No ticket will be issued for Singularity 2.0 from this platform.",
+    "Once we verify your payment, we’ll add your team leader to the group. They can then add their teammates.",
   ],
 ]
   .map(
