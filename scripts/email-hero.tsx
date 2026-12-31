@@ -3,27 +3,27 @@ import React from "react";
 import { ImageResponse } from "next/og";
 import { mkdir, readFile } from "node:fs/promises";
 import sharp from "sharp";
+import palette from "../app/palette.json";
 
 const [width, height] = [1200, 720];
-// Height above the horizon (0 is white card) to colour.
+// Height above the horizon (0 is white card) to colour, using the site's tokens.
 const ramp = [
-  [0, "ffffff"],
-  [0.05, "fff1ec"],
-  [0.095, "ffc4cf"],
-  [0.135, "a9b4ff"],
-  [0.18, "3d6bff"],
-  [0.25, "1a37d6"],
-  [0.35, "0a2a63"],
-  [0.47, "06302f"],
-  [0.6, "050d22"],
-  [0.76, "020308"],
-  [1, "000000"],
+  [0, "#ffffff"],
+  [0.07, palette["--cream"]],
+  [0.125, palette["--orange"]],
+  [0.185, palette["--pink"]],
+  [0.275, palette["--blue"]],
+  [0.4, "#041266"],
+  [0.5, "#063f42"],
+  [0.64, "#030d18"],
+  [0.8, "#020308"],
+  [1, "#000000"],
 ].map(
   ([at, hex]) =>
-    [at, [0, 2, 4].map((i) => parseInt(String(hex).slice(i, i + 2), 16))] as [
-      number,
-      number[],
-    ],
+    [
+      at,
+      [0, 2, 4].map((i) => parseInt(String(hex).slice(i + 1, i + 3), 16)),
+    ] as [number, number[]],
 );
 function colour(t: number) {
   if (t <= 0) return ramp[0][1];
@@ -47,10 +47,10 @@ async function render() {
       const t = (horizon - y / height) / reach;
       // A second, fainter streak of light above the horizon.
       const streak =
-        0.55 * u * Math.exp(-(((y / height - (0.47 - 0.07 * u)) / 0.035) ** 2));
+        0.42 * u * Math.exp(-(((y / height - (0.47 - 0.07 * u)) / 0.035) ** 2));
       const rgb = colour(t);
       const grain = t > 0 ? (random() - 0.5) * 9 * Math.min(1, t * 8) : 0;
-      [30, 74, 235].forEach((glow, c) => {
+      [26, 197, 174].forEach((glow, c) => {
         pixels[(y * width + x) * 3 + c] = Math.max(
           0,
           Math.min(255, Math.round(rgb[c] + glow * streak + grain)),
@@ -130,6 +130,6 @@ async function render() {
   await sharp(await image.arrayBuffer())
     .flatten({ background: "#ffffff" })
     .jpeg({ quality: 86, mozjpeg: true, chromaSubsampling: "4:4:4" })
-    .toFile("public/email/finalists.jpg");
+    .toFile("public/email/horizon.jpg");
 }
 void render();

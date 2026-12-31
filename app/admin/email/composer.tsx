@@ -4,7 +4,7 @@ import { initial, personalize, type Contact } from "./invitation";
 import { sendOne, sendTest } from "./actions";
 import "./email.css";
 
-const storage = "singularity.mail.draft.v3";
+const storage = "singularity.mail.draft.v4";
 export default function Composer({
   contacts,
   sender,
