@@ -706,19 +706,15 @@ export default function Form({
                         : "Roster saved"}
                 </h3>
                 {paid && (
-                  <p>
+                  <p role="status">
                     The organisers will add your team leader to the official
                     Finalists WhatsApp group. The leader can then add the rest
                     of the team.
                   </p>
                 )}
-                {(paid || team.status === "Review") && (
+                {team.status === "Review" && (
                   <p role="status">
-                    {!paid &&
-                      "We’ve received your payment reference. Please don’t pay again. "}
-                    Please wait for an email from Builderbase with your next
-                    steps. No ticket will be issued for Singularity 2.0 from
-                    this platform
+                    We’ve received your payment reference. Please don’t pay again.
                   </p>
                 )}
                 <p>
