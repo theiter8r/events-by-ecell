@@ -123,6 +123,7 @@ async function setup() {
   );
   await db.exec(await readFile("singularity.sql", "utf8"));
   await db.exec(roster);
+  await db.exec(await readFile("mail.sql", "utf8"));
   const { events, tickets } = sample(today());
   for (const [i, e] of events.entries()) {
     await db.query(

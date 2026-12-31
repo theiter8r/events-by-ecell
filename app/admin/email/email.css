@@ -1,0 +1,155 @@
+.mailbox {
+  padding: 32px var(--pad);
+  max-width: 1580px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.mailbox a,
+.mailbox .summary span,
+.mailbox small {
+  color: #dbeebd;
+  text-decoration: none;
+}
+.mailbox h1 {
+  font-size: clamp(30px, 4vw, 48px);
+  letter-spacing: -0.05em;
+  margin: 12px 0;
+}
+.mailbox h2 {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+  margin: 0 0 16px;
+}
+.mailbox .mailrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.mailbox .summary {
+  padding: 14px 0;
+  border-block: 1px solid #38383a;
+  margin-bottom: 20px;
+}
+.mailgrid {
+  display: grid;
+  grid-template-columns: minmax(255px, 0.88fr) minmax(280px, 1fr) minmax(
+      320px,
+      1.25fr
+    );
+  gap: 14px;
+}
+.mailgrid section {
+  min-width: 0;
+  border: 1px solid #39393e;
+  border-radius: 18px;
+  padding: 18px;
+  background: #202022;
+}
+.mailbox button {
+  border: 1px solid #48484c;
+  border-radius: 12px;
+  padding: 11px 14px;
+  min-height: 44px;
+  justify-content: center;
+  max-width: 100%;
+}
+.mailbox label {
+  display: grid;
+  margin-bottom: 18px;
+}
+.mailbox input:not([type="checkbox"]),
+.mailbox textarea {
+  width: 100%;
+  background: #151517;
+  border: 1px solid #444448;
+  border-radius: 10px;
+  padding: 12px;
+  color: white;
+  font-size: 16px;
+  min-width: 0;
+}
+.mailbox textarea {
+  height: 36vh;
+  min-height: 245px;
+  resize: vertical;
+  font: 13px/1.55 monospace;
+}
+.mailbox p {
+  font-size: 14px;
+  color: #c5c5cb;
+  line-height: 1.5;
+}
+.mailcontacts {
+  max-height: 62vh;
+  overflow: auto;
+}
+.mailbox .contact {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border-bottom: 1px solid #ffffff14;
+}
+.mailbox .active {
+  background: #dbeebd12;
+  border-radius: 10px;
+  box-shadow: inset 3px 0 #dbeebd;
+}
+.mailbox .contact button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  justify-content: start;
+  text-align: left;
+  gap: 3px;
+  border: 0;
+}
+.mailbox input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #dbeebd;
+  flex: none;
+  cursor: pointer;
+}
+.mailbox iframe {
+  width: 100%;
+  height: 66vh;
+  border: 0;
+  border-radius: 12px;
+  background: white;
+}
+.mailbox button.deliver {
+  background: #dbeebd;
+  color: #111;
+  width: 100%;
+  font-weight: 650;
+}
+@media (max-width: 1180px) {
+  .mailgrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mailgrid section:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 800px) {
+  .mailgrid {
+    grid-template-columns: 100%;
+  }
+  .mailcontacts {
+    max-height: 35vh;
+  }
+  .mailbox {
+    padding: 20px 12px 105px;
+  }
+  .mailgrid section {
+    padding: 14px;
+  }
+  .mailbox textarea {
+    font-size: 16px;
+  }
+}

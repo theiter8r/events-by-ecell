@@ -14,6 +14,7 @@ export default async function PaymentReview() {
       <div className="row">
         <h2>Singularity Hack · Payment review ({reviews.length})</h2>
         <div className="tools">
+          <a className="pill" href="/admin/email">Email finalists ↗</a>
           <a className="pill" href="/manage?refresh=1#review">
             Refresh
           </a>

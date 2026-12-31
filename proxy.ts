@@ -39,7 +39,7 @@ export const config = {
     "/events/:path*",
     "/clubs/:path*",
     "/tickets",
-    "/admin",
+    "/admin/:path*",
     "/manage",
     "/singularity-hack/:path*",
     "/login",
