@@ -252,11 +252,18 @@ export default function Composer({
           <h2>Message</h2>
           <label>
             Subject
-            <input
+            <textarea
+              className="mail-subject"
+              rows={2}
               disabled={busy}
               maxLength={150}
               value={draft.subject}
-              onChange={(e) => edit({ ...draft, subject: e.target.value })}
+              onChange={(e) =>
+                edit({
+                  ...draft,
+                  subject: e.target.value.replace(/[\r\n]+/g, " "),
+                })
+              }
             />
           </label>
           <label>

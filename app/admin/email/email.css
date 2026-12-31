@@ -58,7 +58,18 @@
 }
 .mailbox label {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
   margin-bottom: 18px;
+}
+.mailbox strong {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
 }
 .mailbox input:not([type="checkbox"]),
 .mailbox textarea {
@@ -77,7 +88,14 @@
   resize: vertical;
   font: 13px/1.55 monospace;
 }
+.mailbox textarea.mail-subject {
+  height: auto;
+  min-height: 0;
+  font: 16px/1.4 "Geist Variable", sans-serif;
+}
 .mailbox p {
+  text-align: left;
+  margin: 10px 0 16px;
   font-size: 14px;
   color: #c5c5cb;
   line-height: 1.5;
@@ -103,6 +121,7 @@
   min-width: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-content: start;
   text-align: left;
   gap: 3px;
