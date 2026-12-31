@@ -15,6 +15,7 @@ import {
   teamNameSchema,
   tracks,
   ownProblem,
+  trackLabel,
   choose,
   phonePattern,
   validate,
@@ -668,7 +669,7 @@ export default function Form({
                       onChange={() => setTrack(t)}
                     />
                     <span>
-                      {t}
+                      {trackLabel(t)}
                       <span className="availability">
                         {!practice && !paymentQR[t]
                           ? "Awaiting payment QR"
@@ -721,7 +722,7 @@ export default function Form({
                   </p>
                 )}
                 <p>
-                  {track} · {size} participants
+                  {trackLabel(track)} · {size} participants
                 </p>
                 <ol>
                   {entry.members.map((n, i) => (
@@ -750,9 +751,9 @@ export default function Form({
                           review process.
                         </p>
                         <p role="alert">
-                          This is the real ₹1,000 UPI QR for {track}. Approving
-                          the payment in your UPI app sends real money. Do not
-                          pay during the demo.
+                          This is the real ₹1,000 UPI QR for {trackLabel(track)}
+                          . Approving the payment in your UPI app sends real
+                          money. Do not pay during the demo.
                         </p>
                         <button
                           type="button"
@@ -775,7 +776,7 @@ export default function Form({
                     {!closed && (!practice || previewQR) && (
                       <img
                         src={paymentQR[track]}
-                        alt={track + " payment QR"}
+                        alt={trackLabel(track) + " payment QR"}
                         width={292}
                         height={292}
                         className="payment-qr"
@@ -785,7 +786,7 @@ export default function Form({
                       <a
                         className="save-qr"
                         href={paymentQR[track]}
-                        download={`Singularity-${track}.png`}
+                        download={`Singularity-${trackLabel(track)}.png`}
                       >
                         Save QR to phone ↓
                       </a>
@@ -821,7 +822,8 @@ export default function Form({
                   <div>
                     <h3>Demo organiser review</h3>
                     <p>
-                      {chosenName} · {track} · ₹1,000 · Reference {reference}
+                      {chosenName} · {trackLabel(track)} · ₹1,000 · Reference{" "}
+                      {reference}
                     </p>
                     <button
                       type="button"

@@ -1,6 +1,7 @@
 import { identity } from "../../data";
 import { hostedDemo } from "../../db";
 import { teamResponses } from "../responses";
+import { trackLabel } from "../rules";
 export async function GET() {
   if (hostedDemo || !(await identity()).admin)
     return new Response(null, { status: 403 });
@@ -34,7 +35,7 @@ export async function GET() {
         r?.members[1],
         r?.members[2],
         r?.members[3],
-        r?.track,
+        r?.track && trackLabel(r.track),
         r?.email,
         status ?? "Unpaid",
         updated_at,

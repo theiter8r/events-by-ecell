@@ -1,6 +1,7 @@
 import { identity } from "../data";
 import { hostedDemo, query } from "../db";
 import { reviewPayment } from "./actions";
+import { trackLabel } from "./rules";
 
 export default async function PaymentReview() {
   if (hostedDemo || !(await identity()).admin) return null;
@@ -39,7 +40,7 @@ export default async function PaymentReview() {
               r.display_name !== r.team &&
               ` (registered as ${r.team})`}
             <p>
-              {r.track} · ₹{r.amount.toLocaleString("en-IN")} · UPI reference{" "}
+              {trackLabel(r.track)} · ₹{r.amount.toLocaleString("en-IN")} · UPI reference{" "}
               <b>{r.payment_id}</b>
             </p>
           </div>

@@ -5,6 +5,7 @@ import {
   choose,
   validate,
   tracks,
+  trackLabel,
   paymentWindow,
   paymentClose,
   paymentClosed,
@@ -192,13 +193,14 @@ test(
   },
 );
 
-test("the removed hardware track is no longer accepted", () => {
-  assert.equal(tracks.length, 3);
-  assert.equal(
-    validate({ ...entry, track: "Cyberwave AI Hardware Track" }, 2),
-    undefined,
-  );
-  assert.ok(validate(entry, 2));
+test("the hardware track shows its new name and keeps its stored value", () => {
+  assert.deepEqual(tracks.map(trackLabel), [
+    "AI Hardware Track",
+    "Health & Emergency Services",
+    "FinTech",
+    "Environmental",
+  ]);
+  assert.ok(validate({ ...entry, track: "Cyberwave AI Hardware Track" }, 2));
 });
 
 test("the entire final minute of 2 January IST is open and holds end at midnight", () => {

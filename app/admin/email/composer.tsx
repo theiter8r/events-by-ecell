@@ -4,7 +4,7 @@ import { initial, personalize, type Contact } from "./invitation";
 import { sendOne, sendTest } from "./actions";
 import "./email.css";
 
-const storage = "singularity.mail.draft.v1";
+const storage = "singularity.mail.draft.v2";
 export default function Composer({
   contacts,
   sender,
@@ -266,7 +266,7 @@ export default function Composer({
                 referrerPolicy="no-referrer"
                 title="Personalised invitation"
                 srcDoc={
-                  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">" +
+                  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data: https://events.singularityhack.in; base-uri 'none'; form-action 'none'\">" +
                   rendered.html
                 }
               />

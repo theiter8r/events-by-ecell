@@ -23,7 +23,7 @@ alter table public.singularity_teams
 
 -- Manual track payments migration (run before deploying the new flow).
 create table if not exists public.singularity_tracks(track text primary key);
-insert into public.singularity_tracks values ('Health & Emergency Services'),('FinTech'),('Environmental') on conflict do nothing;
+insert into public.singularity_tracks values ('Cyberwave AI Hardware Track'),('Health & Emergency Services'),('FinTech'),('Environmental') on conflict do nothing;
 alter table public.singularity_tracks enable row level security;
 revoke all on public.singularity_tracks from public,anon,authenticated;
 alter table public.singularity_payments

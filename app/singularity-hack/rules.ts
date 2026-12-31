@@ -6,10 +6,14 @@ export const paymentWindow = { endsAt: () => paymentClose };
 export const paymentClosed = (now = Date.now()) =>
   now >= paymentWindow.endsAt();
 export const tracks = [
+  "Cyberwave AI Hardware Track",
   "Health & Emergency Services",
   "FinTech",
   "Environmental",
 ] as const;
+// Stored track values are database keys. Only the displayed name changed.
+export const trackLabel = (track: string) =>
+  track.replace("Cyberwave AI Hardware Track", "AI Hardware Track");
 export const ownProblem =
   "Already have a problem you want to solve? If it fits any of these tracks, you’re welcome to bring it.";
 export const teamNameSchema = z

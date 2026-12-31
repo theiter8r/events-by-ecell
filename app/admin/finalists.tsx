@@ -1,5 +1,5 @@
 import { teamResponses } from "../singularity-hack/responses";
-import { tracks } from "../singularity-hack/rules";
+import { trackLabel, tracks } from "../singularity-hack/rules";
 import { hostedDemo } from "../db";
 import "./finalists.css";
 
@@ -56,7 +56,7 @@ export default async function Finalists() {
                 const active = teams.filter((t) => t.payment_track === track);
                 return (
                   <tr key={track}>
-                    <td>{track}</td>
+                    <td>{trackLabel(track)}</td>
                     {["Pending", "Review", "Confirmed"].map((status) => (
                       <td key={status}>
                         {active.filter((t) => t.status === status).length}
@@ -101,7 +101,7 @@ export default async function Finalists() {
                         <small> ({t.name})</small>
                       )}
                     </td>
-                    <td>{r?.track || "No response"}</td>
+                    <td>{r ? trackLabel(r.track) : "No response"}</td>
                     <td>{r?.members[0]}</td>
                     <td>{r?.phone}</td>
                     <td>{r?.email}</td>
