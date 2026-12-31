@@ -59,4 +59,4 @@ export const price = (n: number) =>
 
 export const eventHref = (e: Show) => e.registrationUrl ?? "/events/" + e.id;
 export const eventTime = (e: Show) =>
-  e.date ? fmt(e.date) + " · " + e.starts + " IST" : "Team confirmation";
+  e.date ? fmt(e.date) + " · " + e.starts + " IST" : "RSVP Form";

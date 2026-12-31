@@ -18,7 +18,7 @@ export async function withFinalists(events: Show[]) {
     date: "",
     starts: "",
     venue: "Finalists only",
-    description: "Team confirmation",
+    description: "RSVP Form",
     capacity: 80,
     price: 1000,
     artwork: 1,

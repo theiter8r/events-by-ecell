@@ -579,7 +579,7 @@ function Workspace({
           <div className="row item">
             <div>
               <Link href="/singularity-hack">Singularity Hack ↗</Link>
-              <p>Finalist team confirmation · ₹1,000 per team</p>
+              <p>RSVP Form · ₹1,000 per team</p>
             </div>
             {user.admin && (
               <Link className="pill" href="/admin#singularity">

@@ -21,7 +21,7 @@ export default async function Page({
 }) {
   const practice = (await searchParams).demo === "1";
   if (hostedDemo && !practice)
-    return <p>Team confirmation is unavailable in demo mode.</p>;
+    return <p>The RSVP form is unavailable in demo mode.</p>;
   const teams = practice
     ? [{ name: "Demo Team", size: 4 }]
     : await teamOptions();
@@ -31,7 +31,7 @@ export default async function Page({
         <header>
           <small>E-CELL　 /　 {practice ? "DEMO" : "FINALISTS"}</small>
           <h1>Singularity Hack</h1>
-          <p>Team confirmation</p>
+          <p>RSVP Form</p>
         </header>
         <Form
           key={String(practice)}

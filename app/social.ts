@@ -24,7 +24,7 @@ export const pages = {
   "singularity-hack": [
     "Singularity",
     "Hack",
-    "Confirm your finalist team, choose your track and submit your UPI payment reference.",
+    "RSVP for your finalist team, choose your track and submit your UPI payment reference.",
   ],
   "e-cell": [
     "E-Cell",
@@ -67,7 +67,7 @@ export function social(
     ? event.name + " | Events by E-Cell"
     : {
         "e-cell": "E-Cell | Events and team registrations",
-        "singularity-hack": "Singularity Hack | Finalist team confirmation",
+        "singularity-hack": "Singularity Hack RSVP Form",
         home: "Events by E-Cell | Discover campus events",
         events: "Discover events | E-Cell",
         clubs: "Campus clubs | E-Cell",
