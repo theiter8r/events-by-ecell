@@ -13,7 +13,7 @@
   padding: 32px;
   border-radius: 26px 26px 0 0;
   background:
-    linear-gradient(95deg, #100e18 5%, #100e1880 60%, transparent),
+    linear-gradient(95deg, #100e18 5%, #100e18ac 65%, transparent),
     url(/block-party.webp) center/cover;
 }
 .sh small {
@@ -21,11 +21,20 @@
   letter-spacing: 0.15em;
   color: var(--cream);
 }
+.sh header small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .sh h1 {
-  font-size: clamp(32px, 6vw, 54px);
-  letter-spacing: -0.06em;
   margin: 18px 0 0;
-  line-height: 1;
+}
+.sh h1 img {
+  display: block;
+  width: min(100%, 400px);
+  height: auto;
+  margin-left: -2.5%;
+  filter: brightness(0) invert(1);
 }
 .sh header p {
   color: white;
@@ -268,7 +277,6 @@
     font-size: 11px;
   }
   .sh h1 {
-    font-size: clamp(29px, 8.5vw, 42px);
     margin-top: 12px;
   }
   .sh header p {

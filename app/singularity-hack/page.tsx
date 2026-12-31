@@ -1,4 +1,5 @@
-import {paymentClosed} from "./rules";
+import Image from "next/image";
+import { paymentClosed } from "./rules";
 import { social } from "../social";
 import { sharedRead } from "../shared-read";
 import { hostedDemo, query } from "../db";
@@ -33,8 +34,20 @@ export default async function Page({
     <main className="sh">
       <section>
         <header>
-          <small>E-CELL　 /　 {practice ? "DEMO" : "FINALISTS"}</small>
-          <h1>Singularity 2.0</h1>
+          <small>
+            <Image src="/icon.svg" alt="" width={24} height={24} unoptimized />
+            E-CELL　 /　 {practice ? "DEMO" : "FINALISTS"}
+          </small>
+          <h1>
+            <Image
+              src="/email/singularity.png"
+              alt="Singularity 2.0"
+              width={498}
+              height={81}
+              loading="eager"
+              unoptimized
+            />
+          </h1>
           <p>RSVP Form</p>
         </header>
         <Form
