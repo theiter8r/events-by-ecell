@@ -16,7 +16,6 @@ import {
   validate,
   type Team,
 } from "./rules";
-import { QRCodeSVG } from "qrcode.react";
 import { paymentQR } from "./qr";
 import {
   type DraftFields,
@@ -52,6 +51,7 @@ export default function Form({
     () => setReturned(new URLSearchParams(location.search).has("return")),
     [],
   );
+  const [previewQR, setPreviewQR] = useState(false);
   const [reference, setReference] = useState("");
   const [slots, setSlots] = useState<Record<string, number>>({});
   useEffect(() => {
@@ -322,6 +322,7 @@ export default function Form({
       }
       if (practice) {
         if (!team.status) {
+          setPreviewQR(false);
           setTeam({ ...team, status: "Pending", method: "manual" });
         } else if (team.status === "Pending") {
           if (!/^\d{12}$/.test(reference))
@@ -399,8 +400,7 @@ export default function Form({
     >
       {practice && (
         <p>
-          Demo only · No real payment or registration. Use Reset demo to start
-          over.
+          Demo only · Registration and review are simulated. Do not send money.
         </p>
       )}
       {storageError ? (
@@ -634,33 +634,40 @@ export default function Form({
                       {practice ? (
                         <>
                           <p>
-                            Demo QR only. No money will be sent. Enter sample
-                            reference <b>123456789012</b>.
+                            Use sample reference <b>123456789012</b> to try the
+                            review process.
                           </p>
-                          <QRCodeSVG
-                            className="payment-qr"
-                            value={"DEMO ONLY - NO PAYMENT - " + track}
-                            size={292}
-                            minVersion={12}
-                            marginSize={4}
-                          />
+                          <p role="alert">
+                            This is the real ₹1,000 UPI QR for {track}.
+                            Approving the payment in your UPI app sends real
+                            money. Do not pay during the demo.
+                          </p>
+                          <button
+                            type="button"
+                            aria-expanded={previewQR}
+                            onClick={() => setPreviewQR(!previewQR)}
+                          >
+                            {previewQR
+                              ? "Hide real UPI QR"
+                              : "Show real UPI QR"}
+                          </button>
                         </>
                       ) : (
-                        <>
-                          <p>
-                            Your spot is held for 15 minutes from checkout. Pay
-                            ₹1,000 and submit the 12-digit UPI reference before
-                            expiry. If you paid after expiry, contact the
-                            organiser; do not pay again.
-                          </p>
-                          <img
-                            src={paymentQR[track]}
-                            alt={track + " payment QR"}
-                            width={292}
-                            height={292}
-                            className="payment-qr"
-                          />
-                        </>
+                        <p>
+                          Your spot is held for 15 minutes from checkout. Pay
+                          ₹1,000 and submit the 12-digit UPI reference before
+                          expiry. If you paid after expiry, contact the
+                          organiser; do not pay again.
+                        </p>
+                      )}
+                      {(!practice || previewQR) && (
+                        <img
+                          src={paymentQR[track]}
+                          alt={track + " payment QR"}
+                          width={292}
+                          height={292}
+                          className="payment-qr"
+                        />
                       )}
                       <label>
                         UPI transaction reference
