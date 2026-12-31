@@ -24,7 +24,7 @@ import {
   lastTeam,
   readDraft,
 } from "./draft";
-import { sound } from "../effects";
+import { prepareSound, sound } from "../effects";
 
 export default function Form({
   practice,
@@ -241,6 +241,7 @@ export default function Form({
     else sound(1, 4);
   }
   async function forward() {
+    prepareSound();
     setError("");
     setBusy(true);
     try {

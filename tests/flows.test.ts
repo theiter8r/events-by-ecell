@@ -53,7 +53,9 @@ test("synthesized chimes rise with progress and end with a longer effect", (t) =
   for (let i = 0; i < 100; i++) {
     frequencies.length = 0;
     assert.equal(sound(i, 100), true);
-    assert.equal(frequencies.length, 4);
+    assert.equal(frequencies.length, 6);
+    assert.equal(frequencies[3], frequencies[1] * 3.76);
+    assert.equal(frequencies[4], frequencies[1] * 5.39);
     assert.equal(frequencies[1], 310 * 2 ** ((1.46 * i) / 100));
   }
   frequencies.length = 0;
