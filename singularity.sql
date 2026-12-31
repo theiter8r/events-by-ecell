@@ -20,3 +20,18 @@ revoke all on public.singularity_payments from public,anon,authenticated;
 alter table public.singularity_teams
  add column if not exists failed_codes integer not null default 0,
  add column if not exists retry_after timestamptz;
+
+-- Manual track payments migration (run before deploying the new flow).
+create table if not exists public.singularity_tracks(track text primary key);
+insert into public.singularity_tracks values ('Cyberwave AI Hardware Track'),('Health & Emergency Services'),('FinTech'),('Environmental') on conflict do nothing;
+alter table public.singularity_tracks enable row level security;
+revoke all on public.singularity_tracks from public,anon,authenticated;
+alter table public.singularity_payments
+ add column if not exists track text references public.singularity_tracks(track),
+ add column if not exists method text,
+ add column if not exists expires_at timestamptz,
+ add column if not exists reviewed_by text,
+ add column if not exists reviewed_at timestamptz;
+update public.singularity_payments p set track=t.response->>'track' from public.singularity_teams t where p.team=t.name and p.track is null;
+drop index if exists public.singularity_active;
+create unique index singularity_active on public.singularity_payments(team) where state in ('Pending','Confirmed','Review');

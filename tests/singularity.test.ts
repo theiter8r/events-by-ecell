@@ -72,3 +72,35 @@ test(
     assert.deepEqual(saved?.response?.members, ["Sid", "Eve"]);
   },
 );
+
+test(
+  "Manual checkout enforces 20 places and locks roster",
+  { skip: !demo || hostedDemo },
+  async () => {
+    const { payTeam, submitReference } =
+      await import("../app/singularity-hack/actions");
+    const track = tracks[2];
+    for (let i = 0; i < 21; i++) {
+      const name = "Capacity test " + i;
+      await query(
+        "insert into singularity_teams(name,original,code_hash,response) values($1,$2::jsonb,$3,$4::jsonb)",
+        [
+          name,
+          JSON.stringify(entry.members),
+          scryptSync("4827", name, 32).toString("hex"),
+          JSON.stringify({ ...entry, track }),
+        ],
+      );
+      assert.equal(!!(await payTeam(name, "4827", 0)), i < 20);
+    }
+    assert.match(await saveTeam("Capacity test 0", "4827", 0, entry), /locked/);
+    assert.equal(
+      await submitReference("Capacity test 0", "4827", "123456789012"),
+      "",
+    );
+    assert.notEqual(
+      await submitReference("Capacity test 1", "4827", "123456789012"),
+      "",
+    );
+  },
+);

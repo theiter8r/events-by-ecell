@@ -1,7 +1,15 @@
 "use client";
 import { useState, useEffect } from "react";
-import { openTeam, saveTeam, payTeam, refreshTeam } from "./actions";
+import {
+  openTeam,
+  saveTeam,
+  payTeam,
+  refreshTeam,
+  availability,
+  submitReference,
+} from "./actions";
 import { tracks, choose, phonePattern, validate, type Team } from "./rules";
+import { paymentQR } from "./qr";
 import { sound } from "../effects";
 
 export default function Form({
@@ -29,6 +37,20 @@ export default function Form({
     () => setReturned(new URLSearchParams(location.search).has("return")),
     [],
   );
+  const [reference, setReference] = useState("");
+  const [slots, setSlots] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (practice) return;
+    const update = () =>
+      availability()
+        .then((rows) =>
+          setSlots(Object.fromEntries(rows.map((r) => [r.track, r.remaining]))),
+        )
+        .catch(() => {});
+    void update();
+    const timer = setInterval(update, 15000);
+    return () => clearInterval(timer);
+  }, [practice]);
   const entry = { members: names.slice(0, size), phone, email, track };
   function load(data: Team) {
     setTeam(data);
@@ -97,7 +119,11 @@ export default function Form({
         sound(4, 4, true);
         return;
       }
-      if (team.status === "Pending") {
+      if (team.status === "Pending" || team.status === "Review") {
+        if (team.status === "Pending" && reference) {
+          const message = await submitReference(name, code, reference);
+          if (message) return setError(message);
+        }
         const result = await refreshTeam(name, code);
         if (result) load(result);
         return;
@@ -110,18 +136,8 @@ export default function Form({
           "Payment unavailable or roster changed. Check the latest status.",
         );
       }
-      const form = document.createElement("form");
-      form.method = "POST";
-      form.action = payment.url;
-      for (const [key, value] of Object.entries(payment.fields)) {
-        const input = document.createElement("input");
-        input.type = "hidden";
-        input.name = key;
-        input.value = value;
-        form.append(input);
-      }
-      document.body.append(form);
-      form.submit();
+      const result = await openTeam(name, code);
+      if (result) load(result);
     } catch {
       setError(
         "Could not connect. Reopen your team to check the latest status.",
@@ -131,7 +147,7 @@ export default function Form({
     }
   }
   const paid = team?.status === "Confirmed",
-    pending = team?.status === "Pending";
+    pending = team?.status === "Pending" || team?.status === "Review";
   return (
     <form
       onSubmit={(e) => {
@@ -293,10 +309,12 @@ export default function Form({
                       type="radio"
                       required
                       name="track"
+                      disabled={!practice && (slots[t] === 0 || !paymentQR[t])}
                       checked={track === t}
                       onChange={() => setTrack(t)}
                     />
-                    {t}
+                    {t} · {slots[t] ?? 20}/20 available{" "}
+                    {!practice && !paymentQR[t] && " · Awaiting payment QR"}
                   </label>
                 ))}
                 <p>Confirming {size} participants</p>
@@ -335,11 +353,33 @@ export default function Form({
                 <p>
                   {email} · {phone}
                 </p>
+                {!practice && team.status === "Pending" && paymentQR[track] && (
+                  <div>
+                    <p>
+                      Your spot is held for 15 minutes from checkout. Pay ₹1,000
+                      and submit the 12-digit UPI reference before expiry. If
+                      you paid after expiry, contact the organiser; do not pay
+                      again.
+                    </p>
+                    <img
+                      src={paymentQR[track]}
+                      alt={track + " payment QR"}
+                      width={280}
+                      style={{ maxWidth: "100%", height: "auto" }}
+                    />
+                    <label>
+                      UPI transaction reference
+                      <input
+                        value={reference}
+                        onChange={(e) => setReference(e.target.value)}
+                        inputMode="numeric"
+                        maxLength={12}
+                      />
+                    </label>
+                  </div>
+                )}
                 {!practice && !team.status && !ready && (
-                  <p>
-                    Payment is still due. Return with your code when PayU
-                    checkout opens.
-                  </p>
+                  <p>Payment is still due. Contact the organiser.</p>
                 )}
                 {pending && (
                   <p>
@@ -349,6 +389,7 @@ export default function Form({
                 )}
                 <button
                   type="button"
+                  disabled={!!team.status}
                   onClick={() => {
                     setError("");
                     setStep(1);
@@ -361,7 +402,7 @@ export default function Form({
           </>
         )}
         <div className="fee">
-          <span>{practice ? "Simulated fee" : "Team fee · PayU"}</span>
+          <span>{practice ? "Simulated fee" : "Team fee · UPI"}</span>
           <strong>₹1,000 {paid ? "paid" : ""}</strong>
         </div>
         {error && <p role="alert">{error}</p>}
@@ -392,7 +433,9 @@ export default function Form({
                     practice
                       ? "Simulate payment →"
                       : pending
-                        ? "Check payment"
+                        ? team?.status === "Pending" && reference
+                          ? "Submit payment for review"
+                          : "Refresh payment status"
                         : "Pay ₹1,000 →",
                   ][step]}
             </button>
