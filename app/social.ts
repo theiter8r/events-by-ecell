@@ -23,7 +23,7 @@ export const publicEvent = cache(
 export const pages = {
   "singularity-hack": [
     "Singularity",
-    "Hack",
+    "2.0",
     "RSVP for your finalist team, choose your track and submit your UPI payment reference.",
   ],
   "e-cell": [
@@ -67,7 +67,7 @@ export function social(
     ? event.name + " | Events by E-Cell"
     : {
         "e-cell": "E-Cell | Events and team registrations",
-        "singularity-hack": "Singularity Hack RSVP Form",
+        "singularity-hack": "Singularity 2.0 RSVP Form",
         home: "Events by E-Cell | Discover campus events",
         events: "Discover events | E-Cell",
         clubs: "Campus clubs | E-Cell",

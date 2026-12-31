@@ -34,7 +34,7 @@ export default async function Page({
       <section>
         <header>
           <small>E-CELL　 /　 {practice ? "DEMO" : "FINALISTS"}</small>
-          <h1>Singularity Hack</h1>
+          <h1>Singularity 2.0</h1>
           <p>RSVP Form</p>
         </header>
         <Form

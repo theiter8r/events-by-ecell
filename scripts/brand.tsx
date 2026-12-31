@@ -34,7 +34,7 @@ async function render() {
   );
   const mark = await png(160);
   for (const [slug, first, second, subtitle, art] of [
-    ["singularity-hack", "Singularity", "Hack", "RSVP Form", "block-party"],
+    ["singularity-hack", "Singularity", "2.0", "RSVP Form", "block-party"],
     [
       "e-cell",
       "E-Cell",

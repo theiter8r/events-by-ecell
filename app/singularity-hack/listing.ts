@@ -15,7 +15,7 @@ export async function withFinalists(events: Show[]) {
   const event: Show = {
     id: "singularity-hack",
     club: "E-Cell",
-    name: "Singularity Hack",
+    name: "Singularity 2.0",
     date: "",
     starts: "",
     venue: "Finalists only",

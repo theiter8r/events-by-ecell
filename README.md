@@ -34,7 +34,7 @@ Enable the Sheets API, create a Google service account and share a dedicated spr
 
 The central dashboard exports a one-way snapshot on demand and replaces all values in the E-Cell Report tab. Club, event and period filters apply. Ticket IDs are valid check-in credentials, so keep this sheet restricted. Reports sum non-refunded amounts before fees by issue date. Event counts cover all dates. Club totals cover all registrations in the selected club or event. Queries load complete records for each dashboard scope. Use database aggregation and server-side pagination for larger datasets.
 
-## Singularity Hack
+## Singularity 2.0
 
 Use [the three-person demo](http://localhost:3000/singularity-hack?demo=3) or [the four-person demo team](http://localhost:3000/singularity-hack?demo=1) to test the form with code `4242`. The demo runs in the browser. Enter 123456789012 as the sample UPI reference and simulate approval or rejection. The optional QR preview uses the actual track payment address. Do not approve payment in a UPI app. The demo does not record payments, register teams, send emails or issue tickets. Refreshing restores the demo draft for up to 24 hours. Use Reset demo to clear it.
 

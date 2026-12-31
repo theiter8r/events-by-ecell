@@ -24,7 +24,7 @@ export default async function Finalists() {
       <div className="finalist-head">
         <div>
           <small>E-Cell · All time</small>
-          <h2>Singularity Hack</h2>
+          <h2>Singularity 2.0</h2>
         </div>
         <a href="/admin/email">Email finalists ↗</a>
         <a href="/manage#review">Review payments ↗</a>

@@ -714,7 +714,7 @@ export default function Form({
                     {!paid &&
                       "We’ve received your payment reference. Please don’t pay again. "}
                     Please wait for an email from Builderbase with your next
-                    steps. No ticket will be issued for Singularity Hack from
+                    steps. No ticket will be issued for Singularity 2.0 from
                     this platform
                   </p>
                 )}

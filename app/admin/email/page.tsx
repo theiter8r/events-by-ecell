@@ -3,7 +3,8 @@ import { hostedDemo, query } from "../../db";
 import { redirect } from "next/navigation";
 import Composer from "./composer";
 import type { Contact } from "./invitation";
-import { enabled } from "./server";
+import { connected, enabled } from "./server";
+export const maxDuration = 60;
 export default async function MailPage() {
   if (hostedDemo || !(await identity()).admin) redirect("/login?next=/admin");
   const contacts =
@@ -14,7 +15,7 @@ export default async function MailPage() {
   return (
     <Composer
       contacts={contacts}
-      clientId={process.env.GOOGLE_CLIENT_ID || ""}
+      sender={connected() ? process.env.SMTP_USER! : ""}
       enabled={enabled()}
     />
   );

@@ -1,10 +1,13 @@
 import { createDecipheriv, scryptSync } from "node:crypto";
+import { createTransport } from "nodemailer";
 import { z } from "zod";
 
+export const connected = () =>
+  Boolean(process.env.SMTP_USER && process.env.SMTP_PASSWORD);
 export const enabled = () =>
   Boolean(
     process.env.DATABASE_URL &&
-    process.env.GOOGLE_CLIENT_ID &&
+    connected() &&
     process.env.MAIL_ENCRYPTION_KEY &&
     process.env.SINGULARITY_EMAIL_SEND_ENABLED === "true",
   );
@@ -47,30 +50,43 @@ export function message(
   email: string,
   { subject, html }: { subject: string; html: string },
 ) {
-  const to = z.email().parse(email);
-  const encoded = Array.from(subject)
-    .reduce<string[]>(
-      (words, c) => {
-        if (Buffer.byteLength(words.at(-1)! + c) > 42) words.push("");
-        words[words.length - 1] += c;
-        return words;
-      },
-      [""],
-    )
-    .map((w) => "=?UTF-8?B?" + Buffer.from(w).toString("base64") + "?=")
-    .join("\r\n ");
-  return Buffer.from(
-    [
-      "To: " + to,
-      "Subject: " + encoded,
-      "MIME-Version: 1.0",
-      "Content-Type: text/html; charset=UTF-8",
-      "Content-Transfer-Encoding: base64",
-      "",
-      Buffer.from(html)
-        .toString("base64")
-        .match(/.{1,76}/g)
-        ?.join("\r\n"),
-    ].join("\r\n"),
-  ).toString("base64url");
+  return {
+    from: {
+      name: "Shubham from Singularity 2.0",
+      address: process.env.SMTP_USER!,
+    },
+    to: z.email().parse(email),
+    subject,
+    html,
+  };
+}
+export type Delivery = "Sent" | "Rejected" | "Check Gmail";
+/** Only report Rejected when Gmail definitely did not accept the message. */
+export function failure(error: unknown): Delivery {
+  const { code, responseCode } = (error ?? {}) as {
+    code?: string;
+    responseCode?: number;
+  };
+  return (responseCode ?? 0) >= 400 ||
+    ["EAUTH", "EENVELOPE", "EDNS"].includes(code ?? "")
+    ? "Rejected"
+    : "Check Gmail";
+}
+export async function deliver(
+  mail: ReturnType<typeof message>,
+): Promise<Delivery> {
+  try {
+    await createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 15000,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
+    }).sendMail(mail);
+    return "Sent";
+  } catch (error) {
+    return failure(error);
+  }
 }

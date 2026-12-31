@@ -30,7 +30,7 @@ Private team code &nbsp; <strong style="letter-spacing:3px">{{code}}</strong><br
 <p><b>Team size stays the same.</b> You may replace members, but you cannot add or remove places.</p>
 <p><b>Payment verification.</b> Enter the correct 12-digit UPI transaction ID or reference number in the form.</p>
 <p><b>Finalists WhatsApp group.</b> Once payment is verified, we’ll add your team leader to the group. They can then add the rest of the team.</p>
-<p>Please wait for an email from Builderbase with your next steps. No ticket will be issued for Singularity Hack from this platform.</p>
+<p>Please wait for an email from Builderbase with your next steps. No ticket will be issued for Singularity 2.0 from this platform.</p>
 See you at Singularity 2.0!<br><b>Team Singularity 2.0</b><br>Organising Committee
 </div></div></body></html>`,
 };

@@ -578,7 +578,7 @@ function Workspace({
         {club === "E-Cell" && !show && !data.readOnly && (
           <div className="row item">
             <div>
-              <Link href="/singularity-hack">Singularity Hack ↗</Link>
+              <Link href="/singularity-hack">Singularity 2.0 ↗</Link>
               <p>RSVP Form · ₹1,000 per team</p>
             </div>
             {user.admin && (

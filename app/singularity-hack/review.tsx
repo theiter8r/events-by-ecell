@@ -12,7 +12,7 @@ export default async function PaymentReview() {
   return (
     <section id="review" className="panel stack">
       <div className="row">
-        <h2>Singularity Hack · Payment review ({reviews.length})</h2>
+        <h2>Singularity 2.0 · Payment review ({reviews.length})</h2>
         <div className="tools">
           <a className="pill" href="/admin/email">Email finalists ↗</a>
           <a className="pill" href="/manage?refresh=1#review">

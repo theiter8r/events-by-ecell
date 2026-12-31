@@ -1,50 +1,27 @@
 "use client";
-import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import { initial, personalize, type Contact } from "./invitation";
-import { sendOne } from "./actions";
+import { sendOne, sendTest } from "./actions";
 import "./email.css";
 
-type GoogleWindow = Window & {
-  google?: {
-    accounts: {
-      oauth2: {
-        initTokenClient: (config: {
-          client_id: string;
-          scope: string;
-          callback: (response: {
-            access_token?: string;
-            expires_in: number;
-            scope: string;
-          }) => void;
-          error_callback: () => void;
-        }) => { requestAccessToken: () => void };
-      };
-    };
-  };
-};
-const scope = "https://www.googleapis.com/auth/gmail.send";
 const storage = "singularity.mail.draft.v1";
 export default function Composer({
   contacts,
-  clientId,
+  sender,
   enabled,
 }: {
   contacts: Contact[];
-  clientId: string;
+  sender: string;
   enabled: boolean;
 }) {
   const [draft, setDraft] = useState(initial),
-    [ready, setReady] = useState(false),
-    [sender, setSender] = useState(""),
     [notice, setNotice] = useState(""),
     [search, setSearch] = useState(""),
     [selected, setSelected] = useState<string[]>([]),
     [preview, setPreview] = useState(contacts[0]),
     [busy, setBusy] = useState(false),
     [states, setStates] = useState<Record<string, string>>({});
-  const auth = useRef({ token: "", expires: 0 }),
-    stop = useRef(false);
+  const stop = useRef(false);
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(storage) || "null");
@@ -58,45 +35,22 @@ export default function Composer({
       sessionStorage.setItem(storage, JSON.stringify(next));
     } catch {}
   }
-  function disconnect() {
-    auth.current = { token: "", expires: 0 };
-    setSender("");
-  }
-  function connect() {
-    const google = (window as GoogleWindow).google;
-    if (!google) return;
+  async function test() {
+    if (busy || !sender) return;
+    setBusy(true);
     setNotice("");
-    google.accounts.oauth2
-      .initTokenClient({
-        client_id: clientId,
-        scope: scope + " https://www.googleapis.com/auth/userinfo.email",
-        error_callback: () =>
-          setNotice(
-            "Google connection cancelled. Allow pop-ups and try again.",
-          ),
-        callback: async (r) => {
-          if (!r.access_token || !r.scope?.split(" ").includes(scope))
-            return setNotice("Allow Gmail sending access to connect.");
-          try {
-            const info = await fetch(
-              "https://www.googleapis.com/oauth2/v3/userinfo",
-              { headers: { Authorization: "Bearer " + r.access_token } },
-            );
-            const profile = await info.json();
-            if (!info.ok || !profile.email) throw Error();
-            auth.current = {
-              token: r.access_token,
-              expires: Date.now() + Number(r.expires_in) * 1000 - 30000,
-            };
-            setSender(profile.email);
-          } catch {
-            setNotice(
-              "Could not verify the Google account. Reconnect to try again.",
-            );
-          }
-        },
-      })
-      .requestAccessToken();
+    try {
+      const status = await sendTest(draft);
+      setNotice(
+        status === "Sent"
+          ? "Test sent to " + sender + "."
+          : "Test not confirmed · " + status + ".",
+      );
+    } catch {
+      setNotice("Test not confirmed. Check the inbox before retrying.");
+    } finally {
+      setBusy(false);
+    }
   }
   const visible = contacts.filter((c) =>
     [c.team, c.leader, c.email]
@@ -126,12 +80,7 @@ export default function Composer({
     try {
       for (const team of selected) {
         if (stop.current) break;
-        if (Date.now() >= auth.current.expires) {
-          disconnect();
-          setNotice("Reconnect Google to continue.");
-          return;
-        }
-        const status = await sendOne(team, draft, auth.current.token);
+        const status = await sendOne(team, draft);
         setStates((s) => ({ ...s, [team]: status }));
         if (status !== "Sent" && status !== "Duplicate skipped") {
           setNotice(
@@ -161,26 +110,12 @@ export default function Composer({
   const rendered = preview ? personalize(draft, preview) : null;
   return (
     <main className="mailbox">
-      {clientId && (
-        <Script
-          src="https://accounts.google.com/gsi/client"
-          onReady={() => setReady(true)}
-          onError={() => setNotice("Google sign-in could not load.")}
-        />
-      )}
-      <a href="/admin#singularity">← Singularity Hack reports</a>
+      <a href="/admin#singularity">← Singularity 2.0 reports</a>
       <div className="mailrow">
         <h1>Email finalists</h1>
-        <button
-          disabled={busy || !ready}
-          onClick={sender ? disconnect : connect}
-        >
-          {sender
-            ? "Disconnect " + sender
-            : clientId
-              ? "Connect Google"
-              : "Google client ID required"}
-        </button>
+        <span>
+          {sender ? "Sending from " + sender : "Mailbox not connected"}
+        </span>
       </div>
       <div className="mailrow summary">
         <strong>
@@ -291,6 +226,14 @@ export default function Composer({
             Restore invitation
           </button>
           <p>Draft saved in this tab. Keep it open while sending.</p>
+          <button
+            disabled={
+              busy || !sender || !draft.subject.trim() || !draft.html.trim()
+            }
+            onClick={test}
+          >
+            Send test to {sender || "mailbox"}
+          </button>
           {busy ? (
             <button onClick={() => (stop.current = true)}>
               Stop after current email
