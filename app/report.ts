@@ -5,6 +5,8 @@ export type EventRow = {
   date: string;
   capacity: number;
   artwork?: number;
+  // Team payments contribute revenue without issuing tickets.
+  receipts?: { date: string; amount: number }[];
 };
 export type Ticket = {
   id: string;
@@ -91,12 +93,19 @@ export function report(data: Data, f: Filter) {
   const valid = tickets.filter((t) => t.status !== "Refunded");
   const revenue = (rows: Ticket[]) =>
     rows.reduce((sum, t) => sum + t.amount, 0);
+  const teamRevenue = new Map<string, number>();
   const rows = events.map((e) => {
+    let fees = 0;
+    for (const { date, amount } of e.receipts ?? []) {
+      if (date < start || date > data.today) continue;
+      fees += amount;
+      teamRevenue.set(date, (teamRevenue.get(date) ?? 0) + amount);
+    }
     const sold = valid.filter((t) => t.event_id === e.id);
     return {
       ...e,
       sold: sold.length,
-      revenue: revenue(sold),
+      revenue: revenue(sold) + fees,
       checked: sold.filter((t) => t.status === "Checked in").length,
       booked: data.tickets.filter(
         (t) => t.event_id === e.id && t.status !== "Refunded",
@@ -108,12 +117,16 @@ export function report(data: Data, f: Filter) {
     rows,
     tickets,
     valid,
-    total: revenue(valid),
+    total: rows.reduce((sum, row) => sum + row.revenue, 0),
     checked: rows.reduce((s, r) => s + r.checked, 0),
     series: Array.from({ length: f.days }, (_, i) => {
       const date = shift(start, i);
       const day = valid.filter((t) => t.issued === date);
-      return { date, revenue: revenue(day), sold: day.length };
+      return {
+        date,
+        revenue: revenue(day) + (teamRevenue.get(date) ?? 0),
+        sold: day.length,
+      };
     }),
   };
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useSwitcher } from "./use-switcher";
-import { useState, useRef, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useRef, useMemo, useEffect } from "react";
 import {
   LayoutGrid,
   CalendarDays,
@@ -53,6 +54,19 @@ export default function Dashboard({
     [metric, setMetric] = useState("Revenue"),
     [hover, setHover] = useState<number>(),
     [page, setPage] = useState(0);
+  const router = useRouter();
+  useEffect(() => {
+    if (data.demo) return;
+    const refresh = () => {
+      if (!document.hidden) router.refresh();
+    };
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [router, data.demo]);
   const switcher = useSwitcher<HTMLElement>(view);
   const dialog = useRef<HTMLDialogElement>(null);
   const [message, setMessage] = useState(""),
@@ -276,7 +290,10 @@ export default function Dashboard({
             </button>
           </div>
         </section>
-        {overview && !event && (!club || club === "E-Cell") && finalists}
+        {overview &&
+          (!event || event === "singularity-hack") &&
+          (!club || club === "E-Cell") &&
+          finalists}
         {event && (
           <button
             className="chip"
@@ -718,7 +735,7 @@ export default function Dashboard({
                         <button
                           onClick={() => {
                             setEvent(e.id);
-                            go(2);
+                            go(e.receipts ? 0 : 2);
                           }}
                         >
                           <i className={"poster p" + (e.artwork ?? 0)} />
@@ -726,17 +743,23 @@ export default function Dashboard({
                         </button>
                       </td>
                       <td>{e.club}</td>
-                      <td>{date(e.date)}</td>
+                      <td>{e.date ? date(e.date) : "—"}</td>
                       <td>{e.sold}</td>
                       <td>{cash(e.revenue)}</td>
                       <td>
-                        <span className={e.date < data.today ? "past" : "live"}>
-                          {e.date < data.today
-                            ? "Ended"
-                            : e.booked >= e.capacity
-                              ? "Sold out"
-                              : "Upcoming"}
-                        </span>
+                        {e.receipts ? (
+                          <span className="live">Team RSVP</span>
+                        ) : (
+                          <span
+                            className={e.date < data.today ? "past" : "live"}
+                          >
+                            {e.date < data.today
+                              ? "Ended"
+                              : e.booked >= e.capacity
+                                ? "Sold out"
+                                : "Upcoming"}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ),
@@ -762,7 +785,8 @@ export default function Dashboard({
         </section>
         <p>
           Ticket metrics use issue dates in IST. Events include all dates.
-          Revenue excludes refunded tickets.
+          Revenue includes confirmed team payments and excludes refunded
+          tickets.
         </p>
       </main>
       <dialog ref={dialog}>

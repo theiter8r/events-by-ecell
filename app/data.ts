@@ -1,4 +1,4 @@
-import { withFinalists } from "./singularity-hack/listing";
+import { finalistEvent, withFinalists } from "./singularity-hack/listing";
 import { sharedRead } from "./shared-read";
 import { cache } from "react";
 import { cookies } from "next/headers";
@@ -40,6 +40,11 @@ export async function load(): Promise<Data> {
   const tickets = await query<Ticket>(
     "select t.id,t.event_id,t.issued::text,t.amount,t.status from tickets t left join orders o on o.id=t.order_id order by t.issued,o.created nulls first,t.id",
   );
+  const receipts = await query<{ date: string; amount: number }>(`
+    select (coalesce(reviewed_at,created) at time zone 'Asia/Kolkata')::date::text as date,
+           sum(amount)::int as amount
+    from singularity_payments where state='Confirmed' group by 1`);
+  events.push({ ...finalistEvent, receipts });
   return { today: today(), events, tickets, demo };
 }
 export const sheetsReady = () =>

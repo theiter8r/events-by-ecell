@@ -10,20 +10,24 @@ export const availability = sharedRead(3000, async () => {
   );
 });
 
+export const finalistEvent = {
+  id: "singularity-hack",
+  club: "E-Cell",
+  name: "Singularity 2.0",
+  date: "",
+  capacity: tracks.length * 20,
+  artwork: 1,
+};
+
 // Finalist registration has its own roster and checkout, independent of ticket orders.
 export async function withFinalists(events: Show[]) {
   const slots = await availability();
   const event: Show = {
-    id: "singularity-hack",
-    club: "E-Cell",
-    name: "Singularity 2.0",
-    date: "",
+    ...finalistEvent,
     starts: "",
     venue: "Finalists only",
     description: "RSVP Form",
-    capacity: tracks.length * 20,
     price: 1000,
-    artwork: 1,
     published: true,
     questions: [],
     registrationClosed: paymentClosed(),

@@ -122,7 +122,8 @@ export default async function Finalists() {
         </div>
       </details>
       <small>
-        Team payments are reported separately from ticket sales below.
+        Confirmed team payments count toward revenue on the verification date.
+        They do not issue tickets.
       </small>
     </section>
   );
