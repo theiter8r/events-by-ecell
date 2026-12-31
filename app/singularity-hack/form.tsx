@@ -18,6 +18,13 @@ import {
 } from "./rules";
 import { QRCodeSVG } from "qrcode.react";
 import { paymentQR } from "./qr";
+import {
+  type DraftFields,
+  canResume,
+  draftKey,
+  lastTeam,
+  readDraft,
+} from "./draft";
 import { sound } from "../effects";
 
 export default function Form({
@@ -83,6 +90,115 @@ export default function Form({
   }, [practice, step]);
   const [teamName, setTeamName] = useState("");
   const [renaming, setRenaming] = useState(false);
+  const [storageError, setStorageError] = useState(false);
+  const key = draftKey(practice, name);
+  function restore(values: DraftFields) {
+    setNames(values.names);
+    setSize(values.size);
+    setPhone(values.phone);
+    setEmail(values.email);
+    setTrack(values.track);
+    setTeamName(values.teamName);
+    setStep(values.step);
+    setRenaming(values.renaming);
+  }
+  useEffect(() => {
+    if (practice) {
+      const saved = readDraft(draftKey(true, ""));
+      if (saved?.demo && saved.fields) {
+        setTeam(saved.demo);
+        restore(saved.fields);
+        setReference(saved.reference ?? "");
+      }
+      return;
+    }
+    try {
+      for (const stored of Object.keys(localStorage)) {
+        if (stored.startsWith("singularity:team:v1:")) readDraft(stored);
+      }
+      const last = localStorage.getItem(lastTeam);
+      if (last && teams.some((t) => t.name === last)) setName(last);
+    } catch {
+      setStorageError(true);
+    }
+  }, [practice, teams]);
+
+  useEffect(() => {
+    if (!team) return;
+    const values = {
+      names,
+      size,
+      phone,
+      email,
+      track,
+      teamName,
+      step,
+      renaming,
+    };
+    const meta = { saved: Date.now(), revision: team.revision };
+    try {
+      if (practice) {
+        localStorage.setItem(
+          key,
+          JSON.stringify({ ...meta, fields: values, demo: team, reference }),
+        );
+      } else {
+        localStorage.setItem(lastTeam, name);
+        // Server-saved rosters and payment state are always reloaded after sign-in.
+        if (step < 3 && !team.status)
+          localStorage.setItem(
+            key,
+            JSON.stringify({ ...meta, fields: values }),
+          );
+        else if (renaming)
+          localStorage.setItem(
+            key,
+            JSON.stringify({ ...meta, rename: teamName }),
+          );
+        else localStorage.removeItem(key);
+        if (team.reservation) {
+          const refKey = "singularity:reference:" + team.reservation;
+          if (
+            team.status === "Pending" &&
+            team.method === "manual" &&
+            reference
+          )
+            sessionStorage.setItem(refKey, reference);
+          else sessionStorage.removeItem(refKey);
+        }
+      }
+    } catch {
+      setStorageError(true);
+    }
+  }, [
+    key,
+    name,
+    practice,
+    team,
+    names,
+    size,
+    phone,
+    email,
+    track,
+    teamName,
+    step,
+    renaming,
+    reference,
+  ]);
+
+  function closeTeam() {
+    try {
+      localStorage.removeItem(key);
+      if (!practice && localStorage.getItem(lastTeam) === name)
+        localStorage.removeItem(lastTeam);
+      if (team?.reservation)
+        sessionStorage.removeItem("singularity:reference:" + team.reservation);
+    } catch {
+      /* Closing still works if storage is disabled. */
+    }
+    if (practice) location.reload();
+    else location.replace("/singularity-hack");
+  }
   const chosenName = teamName.trim().replace(/\s+/g, " ") || name;
   const entry = {
     ...(chosenName !== name && { teamName: chosenName }),
@@ -133,6 +249,31 @@ export default function Form({
             "Check your team and four-digit code. After five incorrect attempts, wait 15 minutes.",
           );
         load(result);
+        const saved = readDraft(key);
+        if (saved?.fields && canResume(result, saved)) restore(saved.fields);
+        else if (
+          saved?.revision === result.revision &&
+          saved.rename !== undefined &&
+          result.response
+        ) {
+          setTeamName(saved.rename);
+          setRenaming(true);
+        }
+        if (
+          result.status === "Pending" &&
+          result.method === "manual" &&
+          result.reservation
+        ) {
+          try {
+            setReference(
+              sessionStorage.getItem(
+                "singularity:reference:" + result.reservation,
+              ) ?? "",
+            );
+          } catch {
+            setStorageError(true);
+          }
+        }
         return;
       }
       if (
@@ -216,7 +357,12 @@ export default function Form({
           "Payment unavailable or roster changed. Check the latest status.",
         );
       }
-      setTeam({ ...team, status: "Pending", method: "manual" });
+      setTeam({
+        ...team,
+        status: "Pending",
+        method: "manual",
+        reservation: payment,
+      });
     } catch {
       setError(
         "Could not connect. Reopen your team to check the latest status.",
@@ -253,9 +399,20 @@ export default function Form({
     >
       {practice && (
         <p>
-          Demo only · Changes reset on reload. No real payment or registration.
+          Demo only · No real payment or registration. Use Reset demo to start
+          over.
         </p>
       )}
+      {storageError ? (
+        <p role="alert">
+          Browser storage unavailable. Keep this tab open until you finish.
+        </p>
+      ) : team && (practice || step < 3 || renaming) ? (
+        <p>
+          Draft saved on this device for up to 24 hours.{" "}
+          {practice ? "Reset demo clears it." : "Close team clears it."}
+        </p>
+      ) : null}
       <div className="meter">
         {["Team", "Members", "Track", "Payment"].map((label, i) => (
           <span
@@ -276,7 +433,9 @@ export default function Form({
                 ? "Use code 4242 to try the form."
                 : returned
                   ? "Reopen your team to check your payment."
-                  : "Use the private code your organiser shared with your team."}
+                  : name
+                    ? "Enter your private code to open this team and resume any saved draft."
+                    : "Use the private code your organiser shared with your team."}
             </p>
             <label>
               Registered team
@@ -285,6 +444,13 @@ export default function Form({
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
+                  try {
+                    if (e.target.value)
+                      localStorage.setItem(lastTeam, e.target.value);
+                    else localStorage.removeItem(lastTeam);
+                  } catch {
+                    setStorageError(true);
+                  }
                   setCode("");
                 }}
               >
@@ -577,8 +743,7 @@ export default function Form({
                   setTeamName(team.response?.teamName || name);
                   setRenaming(false);
                 } else if (step === 2) setStep(1);
-                else if (practice) location.reload();
-                else location.replace("/singularity-hack");
+                else closeTeam();
               }}
             >
               {renaming

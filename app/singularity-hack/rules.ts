@@ -23,6 +23,7 @@ export type Entry = {
 export type Team = {
   status?: string;
   method?: string | null;
+  reservation?: string | null;
   original: string[];
   revision: number;
   response: Entry | null;

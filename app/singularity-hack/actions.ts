@@ -52,7 +52,7 @@ async function readTeam(name: string, args: string[]) {
       [name],
     );
     const [team] = await q<Team>(
-      "select original,response,revision,p.state as status,p.method from singularity_teams t left join singularity_payments p on p.team=t.name and p.state in ('Pending','Confirmed','Review') where t.name=$1",
+      "select original,response,revision,p.state as status,p.method,p.id as reservation from singularity_teams t left join singularity_payments p on p.team=t.name and p.state in ('Pending','Confirmed','Review') where t.name=$1",
       [name],
     );
     return team ?? null;
@@ -158,11 +158,12 @@ export async function payTeam(name: string, code: string, revision: number) {
       [track],
     );
     if (count.n >= 20) return null;
+    const reservation = "SH-" + randomUUID();
     await q(
       "insert into singularity_payments(id,team,track,amount,method,expires_at) values($1,$2,$3,1000,'manual',now()+interval '15 minutes')",
-      ["SH-" + randomUUID(), name, track],
+      [reservation, name, track],
     );
-    return true;
+    return reservation;
   });
 }
 export async function submitReference(
