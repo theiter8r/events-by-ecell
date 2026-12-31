@@ -52,7 +52,6 @@
 }
 .sh .meter,
 .sh .buttons,
-.sh .counts,
 .sh .fee,
 .sh .roster-row {
   display: flex;
@@ -138,9 +137,6 @@
   font-weight: 600;
   transition: 0.2s;
   flex: 1;
-}
-.sh .counts button {
-  padding-inline: 4px;
 }
 .sh button:disabled {
   opacity: 0.35;
@@ -319,14 +315,6 @@
     width: 94px;
     padding-inline: 8px;
   }
-  .sh .counts {
-    gap: 6px;
-    margin-bottom: 16px;
-  }
-  .sh .counts button {
-    font-size: 14px;
-    padding-inline: 2px;
-  }
   .sh fieldset .track {
     padding: 14px;
     margin-top: 10px;
@@ -365,4 +353,17 @@
   .sh .payment-qr {
     margin: 16px auto 6px;
   }
+}
+
+.sh .deadline {
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  background: #22251f;
+  color: var(--cream);
+  border-radius: 14px;
+  line-height: 1.45;
+}
+.sh .deadline p {
+  font-size: 14px;
+  margin: 5px 0 0;
 }

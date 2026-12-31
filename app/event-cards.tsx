@@ -26,9 +26,11 @@ export function Cards({ events }: { events: Show[] }) {
           <div className="row">
             <small>{eventTime(e)}</small>
             <strong>
-              {e.remaining <= 0
-                ? "Sold out"
-                : price(e.price) + (e.registrationUrl ? " / team" : "")}
+              {e.registrationClosed
+                ? "Payment closed"
+                : e.remaining <= 0
+                  ? "Sold out"
+                  : price(e.price) + (e.registrationUrl ? " / team" : "")}
             </strong>
           </div>
           <h3>{e.name}</h3>

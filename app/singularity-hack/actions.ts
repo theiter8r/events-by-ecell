@@ -4,7 +4,13 @@ import { scrypt, randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 const derive = promisify(scrypt);
 import { query, hostedDemo, transaction } from "../db";
-import { teamNameSchema, validate, type Team } from "./rules";
+import {
+  paymentClosed,
+  paymentWindow,
+  teamNameSchema,
+  validate,
+  type Team,
+} from "./rules";
 
 async function credentials(name: string, code: string) {
   if (
@@ -52,7 +58,7 @@ async function readTeam(name: string, args: string[]) {
       [name],
     );
     const [team] = await q<Team>(
-      "select original,response,revision,p.state as status,p.method,p.id as reservation from singularity_teams t left join singularity_payments p on p.team=t.name and p.state in ('Pending','Confirmed','Review') where t.name=$1",
+      "select original,response,revision,p.state as status,p.method,p.id as reservation, (extract(epoch from p.expires_at)*1000)::float8 as expires from singularity_teams t left join singularity_payments p on p.team=t.name and p.state in ('Pending','Confirmed','Review') where t.name=$1",
       [name],
     );
     return team ?? null;
@@ -69,7 +75,7 @@ export async function saveTeam(
   if (!team) return "Check your team and code.";
   const entry = validate(input, team.original.length);
   if (!entry)
-    return "Check the phone, track and roster. Each participant must have a distinct name.";
+    return "Check the contact details and track. Keep the original team size and enter a different name for each member.";
   if (team.status)
     return "Payment has started. Your track and roster are locked.";
   return writeResponse(args, revision, entry.teamName, entry);
@@ -124,15 +130,16 @@ import { paymentQR } from "./qr";
 import { identity } from "../data";
 import { revalidatePath } from "next/cache";
 export async function payTeam(name: string, code: string, revision: number) {
-  if (!(await openTeam(name, code))) return null;
+  if (paymentClosed() || !(await openTeam(name, code))) return null;
   return transaction(async (q) => {
     const [row] = await q(
-      "select response,revision from singularity_teams where name=$1 for update",
+      "select response,revision,original from singularity_teams where name=$1 for update",
       [name],
     );
     if (
       !row?.response ||
       row.revision !== revision ||
+      row.response.members?.length !== row.original.length ||
       !paymentQR[row.response.track]
     )
       return null;
@@ -159,11 +166,19 @@ export async function payTeam(name: string, code: string, revision: number) {
     );
     if (count.n >= 20) return null;
     const reservation = "SH-" + randomUUID();
-    await q(
-      "insert into singularity_payments(id,team,track,amount,method,expires_at) values($1,$2,$3,1000,'manual',now()+interval '15 minutes')",
-      [reservation, name, track],
+    const [payment] = await q(
+      `insert into singularity_payments(id,team,track,amount,method,expires_at)
+       select $1,$2,$3,1000,'manual',least(clock_timestamp()+interval '15 minutes',$4::timestamptz)
+       where clock_timestamp() < $4::timestamptz
+       returning (extract(epoch from expires_at)*1000)::float8 as expires`,
+      [
+        reservation,
+        name,
+        track,
+        new Date(paymentWindow.endsAt()).toISOString(),
+      ],
     );
-    return reservation;
+    return payment ? { reservation, expires: payment.expires } : null;
   });
 }
 export async function submitReference(
@@ -171,12 +186,16 @@ export async function submitReference(
   code: string,
   reference: string,
 ) {
-  if (!/^\d{12}$/.test(reference) || !(await openTeam(name, code)))
+  if (typeof reference !== "string" || !/^\d{12}$/.test(reference))
     return "Enter the 12-digit UPI transaction reference.";
+  const team = await openTeam(name, code);
+  if (!team) return "Check your team and code.";
+  if (paymentClosed())
+    return "The payment deadline has passed. If you paid, contact the organisers and do not pay again.";
   try {
     const rows = await query(
-      "update singularity_payments set state='Review',payment_id=$2 where team=$1 and method='manual' and state='Pending' and expires_at>now() returning id",
-      [name, reference],
+      "update singularity_payments set state='Review',payment_id=$2 where team=$1 and method='manual' and state='Pending' and clock_timestamp()<least(expires_at,$3::timestamptz) and expires_at is not null returning id",
+      [name, reference, new Date(paymentWindow.endsAt()).toISOString()],
     );
     return rows.length
       ? ""

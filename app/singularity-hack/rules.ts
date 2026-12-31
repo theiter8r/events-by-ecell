@@ -1,4 +1,10 @@
 import { z } from "zod";
+// The full 11:59 PM minute on 2 January is included.
+export const paymentClose = Date.parse("2027-01-03T00:00:00+05:30");
+export const deadlineLabel = "2 January 2027, 11:59 PM IST";
+export const paymentWindow = { endsAt: () => paymentClose };
+export const paymentClosed = (now = Date.now()) =>
+  now >= paymentWindow.endsAt();
 export const tracks = [
   "Cyberwave AI Hardware Track",
   "Health & Emergency Services",
@@ -23,6 +29,7 @@ export type Entry = {
 export type Team = {
   status?: string;
   method?: string | null;
+  expires?: number | null;
   reservation?: string | null;
   original: string[];
   revision: number;
@@ -43,8 +50,7 @@ export function validate(input: unknown, limit: number) {
             .regex(/\p{L}/u)
             .refine((v) => !v.includes("|")),
         )
-        .min(2)
-        .max(limit),
+        .length(limit),
       email: z
         .email()
         .max(180)

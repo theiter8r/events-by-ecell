@@ -7,6 +7,7 @@ export type Question = {
   newStep?: boolean;
 };
 export type Show = EventRow & {
+  registrationClosed?: boolean;
   registrationUrl?: string;
   price: number;
   venue: string;

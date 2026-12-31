@@ -9,6 +9,9 @@ import {
   submitReference,
 } from "./actions";
 import {
+  paymentClose,
+  deadlineLabel,
+  paymentClosed,
   teamNameSchema,
   tracks,
   choose,
@@ -30,16 +33,17 @@ export default function Form({
   practice,
   teams,
   ready,
+  initiallyClosed,
 }: {
   practice: boolean;
   teams: { name: string; size: number }[];
   ready: boolean;
+  initiallyClosed: boolean;
 }) {
   const [name, setName] = useState(practice ? teams[0].name : ""),
     [code, setCode] = useState(""),
     [team, setTeam] = useState<Team | null>(null);
   const [step, setStep] = useState(0),
-    [size, setSize] = useState(2),
     [names, setNames] = useState<string[]>([]),
     [phone, setPhone] = useState(""),
     [email, setEmail] = useState(""),
@@ -53,6 +57,35 @@ export default function Form({
   );
   const [previewQR, setPreviewQR] = useState(false);
   const [reference, setReference] = useState("");
+  const size = team?.original.length ?? 0;
+  const [closed, setClosed] = useState(initiallyClosed);
+  const [expired, setExpired] = useState(false);
+  const expires = team?.expires;
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function update() {
+      clearTimeout(timer);
+      const now = Date.now();
+      const end = initiallyClosed || paymentClosed(now);
+      setClosed(end);
+      setExpired(!!expires && now >= expires);
+      if (!end) {
+        const next =
+          expires && expires > now
+            ? Math.min(expires, paymentClose)
+            : paymentClose;
+        timer = setTimeout(update, Math.min(next - now, 86400000));
+      }
+    }
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [initiallyClosed, expires]);
+  const manual = team?.status === "Pending" && team.method === "manual";
+  const canSubmit = manual && (practice || (!closed && !expired));
   const [slots, setSlots] = useState<Record<string, number>>({});
   useEffect(() => {
     if (practice || step !== 2) return;
@@ -94,7 +127,6 @@ export default function Form({
   const key = draftKey(practice, name);
   function restore(values: DraftFields) {
     setNames(values.names);
-    setSize(values.size);
     setPhone(values.phone);
     setEmail(values.email);
     setTrack(values.track);
@@ -105,7 +137,13 @@ export default function Form({
   useEffect(() => {
     if (practice) {
       const saved = readDraft(draftKey(true, teams[0].name));
-      if (saved?.demo?.original.length === teams[0].size && saved.fields) {
+      if (
+        saved?.demo?.original.length === teams[0].size &&
+        saved.fields?.size === teams[0].size &&
+        saved.fields.names.length === teams[0].size &&
+        (!saved.demo.response ||
+          saved.demo.response.members.length === teams[0].size)
+      ) {
         setTeam(saved.demo);
         restore(saved.fields);
         setReference(saved.reference ?? "");
@@ -232,11 +270,13 @@ export default function Form({
           ].slice(0, data.original.length)
         : data.original,
     );
-    setSize(r?.members.length ?? data.original.length);
+
     setPhone(r?.phone ?? "");
     setEmail(r?.email ?? "");
     setTrack(r?.track ?? "");
-    setStep(r ? 3 : 1);
+    setStep(
+      r && (data.status || r.members.length === data.original.length) ? 3 : 1,
+    );
     if (data.status === "Confirmed") sound(4, 4, true);
     else sound(1, 4);
   }
@@ -354,11 +394,7 @@ export default function Form({
         return;
       }
       if (team.status === "Pending" || team.status === "Review") {
-        if (
-          team.status === "Pending" &&
-          team.method === "manual" &&
-          reference
-        ) {
+        if (canSubmit) {
           const message = await submitReference(name, code, reference);
           if (message) return setError(message);
           setReference("");
@@ -381,7 +417,7 @@ export default function Form({
         ...team,
         status: "Pending",
         method: "manual",
-        reservation: payment,
+        ...payment,
       });
     } catch {
       setError(
@@ -421,6 +457,28 @@ export default function Form({
         <p className="demo-note">
           Demo only · Registration and review are simulated. Do not send money.
         </p>
+      )}
+      {!paid && team?.status !== "Review" && (
+        <aside className="deadline">
+          {closed ? (
+            <>
+              <b>Payment deadline passed</b>
+              <p>
+                Payments closed on {deadlineLabel}. If you paid or requested an
+                extension, contact the organising team. Do not pay again.
+              </p>
+            </>
+          ) : (
+            <>
+              <b>Pay by {deadlineLabel}</b>
+              <p>
+                Submit your UPI reference by then to secure your spot. If you
+                need an extension, contact the organising team before the
+                deadline. Unpaid spots may go to waitlisted teams.
+              </p>
+            </>
+          )}
+        </aside>
       )}
       {storageError ? (
         <p role="alert">
@@ -529,26 +587,12 @@ export default function Form({
               <>
                 {nameField}
                 <p>
-                  Your team can have up to {team.original.length} people,
-                  including the leader. You can replace members within this
-                  limit.
+                  <b>Fixed team size · {size} members</b>
                 </p>
-                <div className="counts">
-                  {[2, 3, 4].map((n) => (
-                    <button
-                      type="button"
-                      key={n}
-                      disabled={n > team.original.length}
-                      aria-pressed={size === n}
-                      onClick={() => setSize(n)}
-                    >
-                      {n} people
-                    </button>
-                  ))}
-                </div>
                 <p>
-                  Choose another member to swap places, or type a replacement’s
-                  name.
+                  Keep exactly {size} people, including your leader. Use Swap to
+                  change roles or type a replacement’s name. You cannot add or
+                  remove members.
                 </p>
                 {entry.members.map((member, i) => (
                   <div key={i} className="roster-row">
@@ -648,12 +692,23 @@ export default function Form({
                     ? "Payment confirmed"
                     : team.status === "Pending"
                       ? team.method === "manual"
-                        ? "Complete payment"
+                        ? closed
+                          ? "Payment closed"
+                          : expired
+                            ? "Reservation expired"
+                            : "Complete payment"
                         : "Verifying PayU payment"
                       : team.status === "Review"
                         ? "Payment under review"
                         : "Roster saved"}
                 </h3>
+                {paid && (
+                  <p>
+                    The organisers will add your team leader to the official
+                    Finalists WhatsApp group. The leader can then add the rest
+                    of the team.
+                  </p>
+                )}
                 {(paid || team.status === "Review") && (
                   <p role="status">
                     {!paid &&
@@ -677,81 +732,89 @@ export default function Form({
                 <p>
                   {email} · {phone}
                 </p>
-                {team.status === "Pending" &&
-                  team.method === "manual" &&
-                  paymentQR[track] && (
-                    <div className="checkout">
-                      {practice ? (
-                        <>
-                          <p>
-                            Use sample reference <b>123456789012</b> to try the
-                            review process.
-                          </p>
-                          <p role="alert">
-                            This is the real ₹1,000 UPI QR for {track}.
-                            Approving the payment in your UPI app sends real
-                            money. Do not pay during the demo.
-                          </p>
-                          <button
-                            type="button"
-                            aria-expanded={previewQR}
-                            onClick={() => setPreviewQR(!previewQR)}
-                          >
-                            {previewQR
-                              ? "Hide real UPI QR"
-                              : "Show real UPI QR"}
-                          </button>
-                        </>
-                      ) : (
+                {manual && expired && !closed && (
+                  <p role="alert">
+                    Your reservation expired. If you paid, contact the
+                    organising team and do not pay again. Otherwise, refresh
+                    your status to start again.
+                  </p>
+                )}
+                {canSubmit && paymentQR[track] && (
+                  <div className="checkout">
+                    {practice ? (
+                      <>
                         <p>
-                          Your spot is held for 15 minutes from checkout. Pay
-                          ₹1,000 and submit the 12-digit UPI reference before
-                          expiry. If you paid after expiry, contact the
-                          organiser; do not pay again.
+                          Use sample reference <b>123456789012</b> to try the
+                          review process.
                         </p>
-                      )}
-                      {(!practice || previewQR) && (
-                        <img
-                          src={paymentQR[track]}
-                          alt={track + " payment QR"}
-                          width={292}
-                          height={292}
-                          className="payment-qr"
-                        />
-                      )}
-                      {!practice && (
-                        <a
-                          className="save-qr"
-                          href={paymentQR[track]}
-                          download={`Singularity-${track}.png`}
+                        <p role="alert">
+                          This is the real ₹1,000 UPI QR for {track}. Approving
+                          the payment in your UPI app sends real money. Do not
+                          pay during the demo.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={closed}
+                          aria-expanded={previewQR}
+                          onClick={() => setPreviewQR(!previewQR)}
                         >
-                          Save QR to phone ↓
-                        </a>
-                      )}
-                      <label>
-                        UPI transaction reference
-                        <input
-                          value={reference}
-                          placeholder="12-digit UPI reference"
-                          autoComplete="off"
-                          onChange={(e) =>
-                            setReference(e.target.value.replace(/\D/g, ""))
+                          {previewQR ? "Hide real UPI QR" : "Show real UPI QR"}
+                        </button>
+                      </>
+                    ) : (
+                      <p>
+                        Pay ₹1,000 and enter the correct 12-digit UPI
+                        transaction ID or reference number. This is required for
+                        verification. Your spot is held for up to 15 minutes,
+                        ending at the payment deadline if sooner. If you already
+                        paid, do not pay again.
+                      </p>
+                    )}
+                    {!closed && (!practice || previewQR) && (
+                      <img
+                        src={paymentQR[track]}
+                        alt={track + " payment QR"}
+                        width={292}
+                        height={292}
+                        className="payment-qr"
+                      />
+                    )}
+                    {!practice && (
+                      <a
+                        className="save-qr"
+                        href={paymentQR[track]}
+                        download={`Singularity-${track}.png`}
+                      >
+                        Save QR to phone ↓
+                      </a>
+                    )}
+                    <label>
+                      UPI transaction ID / reference number (required)
+                      <input
+                        required
+                        pattern="[0-9]{12}"
+                        title="Enter exactly 12 digits"
+                        value={reference}
+                        placeholder="12-digit UPI reference"
+                        autoComplete="off"
+                        onChange={(e) =>
+                          setReference(e.target.value.replace(/\D/g, ""))
+                        }
+                        onPaste={(e) => {
+                          const digits = e.clipboardData
+                            .getData("text")
+                            .replace(/[\s-]/g, "");
+                          if (/^\d{12}$/.test(digits)) {
+                            e.preventDefault();
+                            setReference(digits);
                           }
-                          onPaste={(e) => {
-                            const digits = e.clipboardData
-                              .getData("text")
-                              .replace(/[\s-]/g, "");
-                            if (/^\d{12}$/.test(digits)) {
-                              e.preventDefault();
-                              setReference(digits);
-                            }
-                          }}
-                          inputMode="numeric"
-                          maxLength={12}
-                        />
-                      </label>
-                    </div>
-                  )}
+                        }}
+                        inputMode="numeric"
+                        maxLength={12}
+                      />
+                    </label>
+                  </div>
+                )}
                 {practice && team.status === "Review" && (
                   <div>
                     <h3>Demo organiser review</h3>
@@ -792,7 +855,7 @@ export default function Form({
                   >
                     Change team name
                   </button>
-                  {!team.status && (
+                  {!team.status && (!closed || practice) && (
                     <button
                       type="button"
                       onClick={() => {
@@ -842,7 +905,7 @@ export default function Form({
           {(renaming ||
             step !== 3 ||
             pending ||
-            (!team?.status && (practice || ready))) && (
+            (!team?.status && (practice || (ready && !closed)))) && (
             <button className="advance" type="submit">
               {busy
                 ? "Please wait…"
@@ -859,9 +922,7 @@ export default function Form({
                             ? "Submit payment for review"
                             : "Simulate payment →"
                         : pending
-                          ? team?.status === "Pending" &&
-                            team.method === "manual" &&
-                            reference
+                          ? canSubmit
                             ? "Submit payment for review"
                             : "Refresh payment status"
                           : "Pay ₹1,000 →",

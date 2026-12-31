@@ -29,6 +29,17 @@ test("unsaved roster resumes only for the current unlocked revision and size", (
   const saved = stored(JSON.stringify(draft));
   assert.deepEqual(saved, draft);
   assert.ok(canResume(team, saved));
+  assert.ok(
+    !canResume(
+      { ...team, original: ["A", "B", "C"] },
+      stored(
+        JSON.stringify({
+          ...draft,
+          fields: { ...draft.fields, names: ["A", "B", "C"] },
+        }),
+      ),
+    ),
+  );
   assert.ok(!canResume({ ...team, revision: 3 }, saved));
   assert.ok(!canResume({ ...team, original: ["A", "B", "C"] }, saved));
   for (const status of ["Pending", "Review", "Confirmed"])

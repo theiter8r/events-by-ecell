@@ -1,3 +1,4 @@
+import {paymentClosed} from "./rules";
 import { social } from "../social";
 import { sharedRead } from "../shared-read";
 import { hostedDemo, query } from "../db";
@@ -39,6 +40,7 @@ export default async function Page({
         <Form
           key={practice ? teams[0].name : "live"}
           practice={practice}
+          initiallyClosed={paymentClosed()}
           ready={!!process.env.DATABASE_URL}
           teams={teams}
         />

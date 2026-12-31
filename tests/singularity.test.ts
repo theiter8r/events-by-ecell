@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { scryptSync } from "node:crypto";
-import { choose, validate, tracks } from "../app/singularity-hack/rules";
+import {
+  choose,
+  validate,
+  tracks,
+  paymentWindow,
+  paymentClose,
+  paymentClosed,
+} from "../app/singularity-hack/rules";
 import { openTeam, saveTeam } from "../app/singularity-hack/actions";
 import { demo, hostedDemo, query } from "../app/db";
 const entry = {
@@ -14,7 +21,7 @@ test("Roster limits include the leader and ignore case and extra spaces for dupl
   for (const cap of [2, 3, 4])
     for (let n = 1; n <= 5; n++) {
       const members = ["Ali", "Bob", "Chris", "Dev", "Eve"].slice(0, n);
-      assert.equal(!!validate({ ...entry, members }, cap), n >= 2 && n <= cap);
+      assert.equal(!!validate({ ...entry, members }, cap), n === cap);
     }
   assert.equal(
     validate({ ...entry, members: ["Asha", " asha "] }, 2),
@@ -76,7 +83,8 @@ test(
 test(
   "Manual checkout enforces 20 places and locks roster",
   { skip: !demo || hostedDemo },
-  async () => {
+  async (t) => {
+    t.mock.method(paymentWindow, "endsAt", () => Date.now() + 3600000);
     const { payTeam, submitReference } =
       await import("../app/singularity-hack/actions");
     const track = tracks[2];
@@ -108,7 +116,8 @@ test(
 test(
   "legacy PayU teams and manual reservations expose distinct payment methods",
   { skip: !demo || hostedDemo },
-  async () => {
+  async (t) => {
+    t.mock.method(paymentWindow, "endsAt", () => Date.now() + 3600000);
     const name = "Payment method test";
     const code = "4827";
     await query(
@@ -180,5 +189,62 @@ test(
     assert.match(await saveTeam(name, code, 2, entry), /locked/);
     assert.equal(await renameTeam(name, code, 2, name), "");
     assert.equal((await openTeam(name, code))?.response?.teamName, name);
+  },
+);
+
+test("the entire final minute of 2 January IST is open and holds end at midnight", () => {
+  assert.equal(paymentClose, Date.parse("2027-01-02T18:30:00Z"));
+  assert.equal(paymentClosed(paymentClose - 1), false);
+  assert.equal(paymentClosed(paymentClose), true);
+});
+
+test(
+  "three-member teams must keep three and cannot pay or submit late",
+  { skip: !demo || hostedDemo },
+  async (t) => {
+    const { payTeam, submitReference } =
+      await import("../app/singularity-hack/actions");
+    let deadline = Date.now() + 60000;
+    t.mock.method(paymentWindow, "endsAt", () => deadline);
+    const name = "Fixed trio",
+      code = "4242",
+      members = [...entry.members, "Tara"];
+    await query(
+      "insert into singularity_teams(name,original,code_hash,response) values($1,$2::jsonb,$3,$4::jsonb)",
+      [
+        name,
+        JSON.stringify(members),
+        scryptSync(code, name, 32).toString("hex"),
+        JSON.stringify(entry),
+      ],
+    );
+    assert.ok(await saveTeam(name, code, 0, entry));
+    assert.ok(
+      await saveTeam(name, code, 0, { ...entry, members: [...members, "Bo"] }),
+    );
+    assert.equal(await payTeam(name, code, 0), null);
+    assert.equal(
+      await saveTeam(name, code, 0, {
+        ...entry,
+        members: ["Tara", "Sid", "Riya"],
+      }),
+      "",
+    );
+    deadline = Date.now() - 1;
+    assert.equal(await payTeam(name, code, 1), null);
+    deadline = Date.now() + 60000;
+    const payment = await payTeam(name, code, 1);
+    assert.ok(payment);
+    const [row] = await query(
+      "select extract(epoch from expires_at-created)::float8 as seconds from singularity_payments where team=$1",
+      [name],
+    );
+    assert.ok(row.seconds > 0 && row.seconds <= 60);
+    assert.equal(payment.expires, deadline);
+    for (const ref of ["", "12345678901", "1234567890123", "12345678901X"])
+      assert.match(await submitReference(name, code, ref), /12-digit/);
+    deadline = Date.now() - 1;
+    assert.match(await submitReference(name, code, "112233445566"), /deadline/);
+    assert.equal((await openTeam(name, code))?.status, "Pending");
   },
 );

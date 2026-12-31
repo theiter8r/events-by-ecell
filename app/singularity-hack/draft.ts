@@ -68,6 +68,6 @@ export function canResume(team: Team, saved: ReturnType<typeof readDraft>) {
     saved.revision === team.revision &&
     values.step < 3 &&
     values.names.length === team.original.length &&
-    values.size <= values.names.length
+    values.size === values.names.length
   );
 }

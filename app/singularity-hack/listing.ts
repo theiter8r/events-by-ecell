@@ -1,3 +1,4 @@
+import { paymentClosed } from "./rules";
 import { query } from "../db";
 import { sharedRead } from "../shared-read";
 import type { Show } from "../models";
@@ -24,7 +25,8 @@ export async function withFinalists(events: Show[]) {
     artwork: 1,
     published: true,
     questions: [],
-    remaining: slots.reduce((n, s) => n + s.remaining, 0),
+    registrationClosed: paymentClosed(),
+    remaining: paymentClosed() ? 0 : slots.reduce((n, s) => n + s.remaining, 0),
     registrationUrl: "/singularity-hack",
   };
   return [event, ...events];
