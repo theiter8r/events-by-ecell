@@ -192,6 +192,15 @@ test(
   },
 );
 
+test("the removed hardware track is no longer accepted", () => {
+  assert.equal(tracks.length, 3);
+  assert.equal(
+    validate({ ...entry, track: "Cyberwave AI Hardware Track" }, 2),
+    undefined,
+  );
+  assert.ok(validate(entry, 2));
+});
+
 test("the entire final minute of 2 January IST is open and holds end at midnight", () => {
   assert.equal(paymentClose, Date.parse("2027-01-02T18:30:00Z"));
   assert.equal(paymentClosed(paymentClose - 1), false);

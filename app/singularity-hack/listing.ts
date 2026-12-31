@@ -1,11 +1,12 @@
-import { paymentClosed } from "./rules";
+import { paymentClosed, tracks } from "./rules";
 import { query } from "../db";
 import { sharedRead } from "../shared-read";
 import type { Show } from "../models";
 
 export const availability = sharedRead(3000, async () => {
   return query<{ track: string; remaining: number }>(
-    "select t.track, (20-count(p.id))::int remaining from singularity_tracks t left join singularity_payments p on p.track=t.track and (p.state in ('Confirmed','Review') or (p.state='Pending' and (p.method is null or p.expires_at>now()))) group by t.track",
+    "select t.track, (20-count(p.id))::int remaining from singularity_tracks t left join singularity_payments p on p.track=t.track and (p.state in ('Confirmed','Review') or (p.state='Pending' and (p.method is null or p.expires_at>now()))) where t.track=any($1) group by t.track",
+    [[...tracks]],
   );
 });
 
@@ -20,7 +21,7 @@ export async function withFinalists(events: Show[]) {
     starts: "",
     venue: "Finalists only",
     description: "RSVP Form",
-    capacity: 80,
+    capacity: tracks.length * 20,
     price: 1000,
     artwork: 1,
     published: true,

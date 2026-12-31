@@ -5,7 +5,7 @@ Run the migration once per existing database. Skip it when the verification chec
 Apply scripts/migrate-manual-payments.sql before deploying. This transaction includes preflight guards and rolls back on errors. The SQL in singularity.sql remains the bootstrap schema for fresh databases. Check existing non-failed registrations per track first: resolve any totals above 20 and duplicate active payments before enabling checkout. Existing PayU payments retain their verifier; new checkouts use manual UPI.
 
 QR mapping (attachment order):
-Cyberwave AI Hardware Track: devyani-upi.png (Devyani Pramod Palaye), generated from the supplied devyani.jpeg with am=1000.00 and cu=INR. Admins must still verify the received amount.
+(The Cyberwave AI Hardware Track, devyani-upi.png, was removed on 31 December 2026.)
 Health & Emergency Services: rushabh-upi.png
 FinTech: subham-upi.png
 Environmental: krishna-upi.png

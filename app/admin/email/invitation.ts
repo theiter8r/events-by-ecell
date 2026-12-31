@@ -1,4 +1,8 @@
-import { deadlineLabel } from "../../singularity-hack/rules";
+import {
+  deadlineLabel,
+  ownProblem,
+  tracks,
+} from "../../singularity-hack/rules";
 
 export type Contact = {
   team: string;
@@ -26,6 +30,7 @@ Registered team &nbsp; <strong>{{team}}</strong><br>
 Private team code &nbsp; <strong style="letter-spacing:3px">{{code}}</strong><br>
 <a href="https://events.singularityhack.in/singularity-hack" style="display:inline-block;background:#17171a;color:white;padding:12px 20px;border-radius:8px;text-decoration:none;margin-top:16px">Open RSVP form →</a>
 </div>
+<p><b>Choose your track.</b> ${tracks.join(", ").replaceAll("&", "&amp;")}. ${ownProblem}</p>
 <p><b>Need more time?</b> Let the organisers know before the deadline. Otherwise your spot may go to a waitlisted team.</p>
 <p><b>Team size stays the same.</b> You may replace members, but you cannot add or remove places.</p>
 <p><b>Payment verification.</b> Enter the correct 12-digit UPI transaction ID or reference number in the form.</p>

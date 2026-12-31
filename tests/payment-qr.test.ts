@@ -19,7 +19,6 @@ async function scan(file: string, width?: number) {
 
 test("all track QRs use the same grid and preserve their original UPI payload", async () => {
   const originals = [
-    "devyani-1000.png",
     "rushabh.jpeg",
     "subham.jpeg",
     "krishna.jpeg",

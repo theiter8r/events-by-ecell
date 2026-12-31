@@ -14,6 +14,7 @@ import {
   paymentClosed,
   teamNameSchema,
   tracks,
+  ownProblem,
   choose,
   phonePattern,
   validate,
@@ -655,6 +656,7 @@ export default function Form({
             ) : step === 2 ? (
               <>
                 <p>Choose your hackathon track</p>
+                <p>{ownProblem}</p>
                 {tracks.map((t) => (
                   <label className="track" key={t}>
                     <input
