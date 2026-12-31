@@ -53,6 +53,7 @@ test(
       }),
     );
     assert.equal(await saveTeam(name, code, 0, entry), "");
+    assert.deepEqual((await openTeam(name, code))?.response, entry);
     assert.ok(await saveTeam(name, code, 0, entry));
     assert.equal(
       await saveTeam(name, code, 1, { ...entry, members: ["Sid", "Eve"] }),

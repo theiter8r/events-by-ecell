@@ -15,7 +15,7 @@ export default async function Finalists() {
     ["Paid teams", paid.length],
     [
       "Confirmed participants",
-      paid.reduce((n, t) => n + (t.response?.members.length ?? 0), 0),
+      paid.reduce((n, t) => n + (t.response?.members?.length ?? 0), 0),
     ],
     ["Received", "₹" + revenue.toLocaleString("en-IN")],
   ];
@@ -101,11 +101,17 @@ export default async function Finalists() {
                         <small> ({t.name})</small>
                       )}
                     </td>
-                    <td>{r ? trackLabel(r.track) : "No response"}</td>
-                    <td>{r?.members[0]}</td>
+                    <td>
+                      {r?.track
+                        ? trackLabel(r.track)
+                        : r
+                          ? "Check response"
+                          : "No response"}
+                    </td>
+                    <td>{r?.members?.[0]}</td>
                     <td>{r?.phone}</td>
                     <td>{r?.email}</td>
-                    <td>{r?.members.slice(1).join(", ")}</td>
+                    <td>{r?.members?.slice(1).join(", ")}</td>
                     <td>{t.status || "Unpaid"}</td>
                     <td>{t.payment_id}</td>
                   </tr>

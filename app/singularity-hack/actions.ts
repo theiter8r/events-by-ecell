@@ -114,9 +114,10 @@ async function writeResponse(
       if (taken.length)
         return "That team name is already taken. Choose another.";
     }
+    // Bind serialized JSON as text so postgres.js does not encode it twice.
     const rows = await q(
       entry
-        ? "update singularity_teams set response=$3::jsonb,revision=revision+1,updated_at=now() where name=$1 and code_hash=$2 and revision=$4 and not exists(select 1 from singularity_payments where team=$1 and state!='Failed') returning revision"
+        ? "update singularity_teams set response=$3::text::jsonb,revision=revision+1,updated_at=now() where name=$1 and code_hash=$2 and revision=$4 and not exists(select 1 from singularity_payments where team=$1 and state!='Failed') returning revision"
         : "update singularity_teams set response=jsonb_set(response,'{teamName}',to_jsonb($3::text)),revision=revision+1,updated_at=now() where name=$1 and code_hash=$2 and revision=$4 and response is not null returning revision",
       [...args, entry ? JSON.stringify(entry) : teamName, revision],
     );
