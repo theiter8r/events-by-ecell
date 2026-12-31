@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   openTeam,
   saveTeam,
@@ -35,7 +35,7 @@ export default function Form({
   teams: { name: string; size: number }[];
   ready: boolean;
 }) {
-  const [name, setName] = useState(practice ? "Demo Team" : ""),
+  const [name, setName] = useState(practice ? teams[0].name : ""),
     [code, setCode] = useState(""),
     [team, setTeam] = useState<Team | null>(null);
   const [step, setStep] = useState(0),
@@ -104,8 +104,8 @@ export default function Form({
   }
   useEffect(() => {
     if (practice) {
-      const saved = readDraft(draftKey(true, ""));
-      if (saved?.demo && saved.fields) {
+      const saved = readDraft(draftKey(true, teams[0].name));
+      if (saved?.demo?.original.length === teams[0].size && saved.fields) {
         setTeam(saved.demo);
         restore(saved.fields);
         setReference(saved.reference ?? "");
@@ -199,6 +199,19 @@ export default function Form({
     if (practice) location.reload();
     else location.replace("/singularity-hack");
   }
+  const meter = useRef<HTMLDivElement>(null);
+  const problem = useRef<HTMLParagraphElement>(null);
+  const [search, setSearch] = useState("");
+  const matches = teams.filter((t) =>
+    t.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  useEffect(() => {
+    if (error) {
+      problem.current?.scrollIntoView({ block: "nearest" });
+    } else if (step && window.matchMedia?.("(max-width: 640px)").matches) {
+      meter.current?.scrollIntoView({ block: "start" });
+    }
+  }, [step, renaming, team?.status, error]);
   const chosenName = teamName.trim().replace(/\s+/g, " ") || name;
   const entry = {
     ...(chosenName !== name && { teamName: chosenName }),
@@ -235,7 +248,12 @@ export default function Form({
         if (practice) {
           if (code !== "4242") return setError("Use 4242 for the demo team.");
           load({
-            original: ["Asha Rao", "Kabir Shah", "Mira Sen", "Dev Kapoor"],
+            original: [
+              "Asha Rao",
+              "Kabir Shah",
+              "Mira Sen",
+              "Dev Kapoor",
+            ].slice(0, teams[0].size),
             revision: 0,
             response: null,
           });
@@ -384,8 +402,8 @@ export default function Form({
         />
       </label>
       <p>
-        Keep using {name} and your original code to sign in. Clear this field to
-        restore your registered name.
+        Sign in with {name} and your original code. Clear this field to restore
+        the registered name.
       </p>
     </>
   );
@@ -399,7 +417,7 @@ export default function Form({
       }}
     >
       {practice && (
-        <p>
+        <p className="demo-note">
           Demo only · Registration and review are simulated. Do not send money.
         </p>
       )}
@@ -408,12 +426,12 @@ export default function Form({
           Browser storage unavailable. Keep this tab open until you finish.
         </p>
       ) : team && (practice || step < 3 || renaming) ? (
-        <p>
+        <p className="draft-note">
           Draft saved on this device for up to 24 hours.{" "}
           {practice ? "Reset demo clears it." : "Close team clears it."}
         </p>
       ) : null}
-      <div className="meter">
+      <div className="meter" ref={meter}>
         {["Team", "Members", "Track", "Payment"].map((label, i) => (
           <span
             key={label}
@@ -437,6 +455,22 @@ export default function Form({
                     ? "Enter your private code to open this team and resume any saved draft."
                     : "Use the private code your organiser shared with your team."}
             </p>
+            {teams.length > 10 && (
+              <label>
+                Find by name
+                <input
+                  type="search"
+                  autoComplete="off"
+                  value={search}
+                  placeholder="Filter registered teams"
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setName("");
+                    setCode("");
+                  }}
+                />
+              </label>
+            )}
             <label>
               Registered team
               <select
@@ -444,6 +478,7 @@ export default function Form({
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
+                  setSearch("");
                   try {
                     if (e.target.value)
                       localStorage.setItem(lastTeam, e.target.value);
@@ -454,8 +489,14 @@ export default function Form({
                   setCode("");
                 }}
               >
-                <option value="">Select one of {teams.length} teams</option>
-                {teams.map((t) => (
+                <option value="" disabled={practice}>
+                  {matches.length
+                    ? matches.length === 1
+                      ? "Select your team"
+                      : `Select one of ${matches.length} teams`
+                    : "No matches. Try another name."}
+                </option>
+                {matches.map((t) => (
                   <option key={t.name} value={t.name}>
                     {t.name} · {t.size} members
                   </option>
@@ -487,8 +528,9 @@ export default function Form({
               <>
                 {nameField}
                 <p>
-                  Select how many people are attending, including your leader.
-                  Your registered limit is {team.original.length}.
+                  Your team can have up to {team.original.length} people,
+                  including the leader. You can replace members within this
+                  limit.
                 </p>
                 <div className="counts">
                   {[2, 3, 4].map((n) => (
@@ -531,7 +573,7 @@ export default function Form({
                       }
                     >
                       <option value="" disabled>
-                        Swap ↔
+                        Swap
                       </option>
                       {Array.from(new Set([...team.original, ...names]))
                         .filter((n) => n && n !== member)
@@ -578,10 +620,17 @@ export default function Form({
                       checked={track === t}
                       onChange={() => setTrack(t)}
                     />
-                    {t}
-                    {(practice || slots[t] != null) &&
-                      ` · ${practice ? 20 : slots[t]}/20 available`}{" "}
-                    {!practice && !paymentQR[t] && " · Awaiting payment QR"}
+                    <span>
+                      {t}
+                      <span className="availability">
+                        {!practice && !paymentQR[t]
+                          ? "Awaiting payment QR"
+                          : !practice && slots[t] === 0
+                            ? "Full"
+                            : (practice || slots[t] != null) &&
+                              `${practice ? 20 : slots[t]}/20 available`}
+                      </span>
+                    </span>
                   </label>
                 ))}
                 <p>Confirming {size} participants</p>
@@ -630,7 +679,7 @@ export default function Form({
                 {team.status === "Pending" &&
                   team.method === "manual" &&
                   paymentQR[track] && (
-                    <div>
+                    <div className="checkout">
                       {practice ? (
                         <>
                           <p>
@@ -669,11 +718,33 @@ export default function Form({
                           className="payment-qr"
                         />
                       )}
+                      {!practice && (
+                        <a
+                          className="save-qr"
+                          href={paymentQR[track]}
+                          download={`Singularity-${track}.png`}
+                        >
+                          Save QR to phone ↓
+                        </a>
+                      )}
                       <label>
                         UPI transaction reference
                         <input
                           value={reference}
-                          onChange={(e) => setReference(e.target.value)}
+                          placeholder="12-digit UPI reference"
+                          autoComplete="off"
+                          onChange={(e) =>
+                            setReference(e.target.value.replace(/\D/g, ""))
+                          }
+                          onPaste={(e) => {
+                            const digits = e.clipboardData
+                              .getData("text")
+                              .replace(/[\s-]/g, "");
+                            if (/^\d{12}$/.test(digits)) {
+                              e.preventDefault();
+                              setReference(digits);
+                            }
+                          }}
                           inputMode="numeric"
                           maxLength={12}
                         />
@@ -710,7 +781,6 @@ export default function Form({
                   </p>
                 )}
                 <div className="team-actions">
-                  {" "}
                   <button
                     type="button"
                     onClick={() => {
@@ -721,16 +791,17 @@ export default function Form({
                   >
                     Change team name
                   </button>
-                  <button
-                    type="button"
-                    disabled={!!team.status}
-                    onClick={() => {
-                      setError("");
-                      setStep(1);
-                    }}
-                  >
-                    Edit roster
-                  </button>
+                  {!team.status && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError("");
+                        setStep(1);
+                      }}
+                    >
+                      Edit roster
+                    </button>
+                  )}
                 </div>
               </>
             )}
@@ -740,7 +811,11 @@ export default function Form({
           <span>{practice ? "Simulated fee" : "Team fee · UPI"}</span>
           <strong>₹1,000 {paid ? "paid" : ""}</strong>
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p ref={problem} role="alert">
+            {error}
+          </p>
+        )}
         <div className="buttons">
           {team && (
             <button

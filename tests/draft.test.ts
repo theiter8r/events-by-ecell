@@ -47,3 +47,7 @@ test("expired or invalid drafts never prevent opening a team", () => {
     undefined,
   );
 });
+
+test("three and four member demos keep separate drafts", () => {
+  assert.notEqual(draftKey(true, "Demo Trio"), draftKey(true, "Demo Team"));
+});

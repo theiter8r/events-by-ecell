@@ -38,7 +38,11 @@ const draft = z.object({
 });
 export const lastTeam = "singularity:last-team";
 export function draftKey(practice: boolean, name: string) {
-  return practice ? "singularity:demo:v1" : "singularity:team:v1:" + name;
+  if (practice)
+    return name === "Demo Team"
+      ? "singularity:demo:v1"
+      : "singularity:demo:v1:" + name;
+  return "singularity:team:v1:" + name;
 }
 export function readDraft(
   key: string,

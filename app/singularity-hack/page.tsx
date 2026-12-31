@@ -19,11 +19,14 @@ export default async function Page({
 }: {
   searchParams: Promise<{ demo?: string }>;
 }) {
-  const practice = (await searchParams).demo === "1";
+  const { demo } = await searchParams;
+  const practice = demo === "1" || demo === "3";
   if (hostedDemo && !practice)
     return <p>The RSVP form is unavailable in demo mode.</p>;
   const teams = practice
-    ? [{ name: "Demo Team", size: 4 }]
+    ? demo === "3"
+      ? [{ name: "Demo Trio", size: 3 }]
+      : [{ name: "Demo Team", size: 4 }]
     : await teamOptions();
   return (
     <main className="sh">
@@ -34,7 +37,7 @@ export default async function Page({
           <p>RSVP Form</p>
         </header>
         <Form
-          key={String(practice)}
+          key={practice ? teams[0].name : "live"}
           practice={practice}
           ready={!!process.env.DATABASE_URL}
           teams={teams}
