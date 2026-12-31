@@ -38,7 +38,7 @@ export default function Form({
   initiallyClosed,
 }: {
   practice: boolean;
-  teams: { name: string; size: number }[];
+  teams: { name: string; leader: string; size: number }[];
   ready: boolean;
   initiallyClosed: boolean;
 }) {
@@ -242,8 +242,11 @@ export default function Form({
   const meter = useRef<HTMLDivElement>(null);
   const problem = useRef<HTMLParagraphElement>(null);
   const [search, setSearch] = useState("");
-  const matches = teams.filter((t) =>
-    t.name.toLowerCase().includes(search.trim().toLowerCase()),
+  const term = search.trim().toLowerCase().replace(/\s+/g, " ");
+  const matches = teams.filter(
+    (t) =>
+      t.name.toLowerCase().includes(term) ||
+      t.leader.toLowerCase().replace(/\s+/g, " ").includes(term),
   );
   useEffect(() => {
     if (error) {
@@ -518,12 +521,12 @@ export default function Form({
             </p>
             {teams.length > 10 && (
               <label>
-                Find by name
+                Search by team or leader name
                 <input
                   type="search"
                   autoComplete="off"
                   value={search}
-                  placeholder="Filter registered teams"
+                  placeholder="Team or leader name"
                   onChange={(e) => {
                     setSearch(e.target.value);
                     setName("");
@@ -559,7 +562,7 @@ export default function Form({
                 </option>
                 {matches.map((t) => (
                   <option key={t.name} value={t.name}>
-                    {t.name} · {t.size} members
+                    {t.name} · {t.leader} · {t.size} members
                   </option>
                 ))}
               </select>
