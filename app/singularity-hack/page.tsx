@@ -34,6 +34,16 @@ export default async function Page({
     <main className="sh">
       <section>
         <header>
+          <div className="canopy">
+            <Image
+              src="/email/canopy.jpg"
+              alt=""
+              width={1080}
+              height={864}
+              loading="eager"
+              unoptimized
+            />
+          </div>
           <small>
             <Image src="/icon.svg" alt="" width={24} height={24} unoptimized />
             E-CELL　 /　 {practice ? "DEMO" : "FINALISTS"}
