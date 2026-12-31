@@ -535,26 +535,29 @@ export default function Form({
                     contact the organiser.
                   </p>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTeamName(team.response?.teamName || name);
-                    setError("");
-                    setRenaming(true);
-                  }}
-                >
-                  Change team name
-                </button>{" "}
-                <button
-                  type="button"
-                  disabled={!!team.status}
-                  onClick={() => {
-                    setError("");
-                    setStep(1);
-                  }}
-                >
-                  Edit roster
-                </button>
+                <div className="team-actions">
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTeamName(team.response?.teamName || name);
+                      setError("");
+                      setRenaming(true);
+                    }}
+                  >
+                    Change team name
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!!team.status}
+                    onClick={() => {
+                      setError("");
+                      setStep(1);
+                    }}
+                  >
+                    Edit roster
+                  </button>
+                </div>
               </>
             )}
           </>
