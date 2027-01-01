@@ -17,8 +17,9 @@ export default function Composer({
   const [draft, setDraft] = useState(initial),
     [notice, setNotice] = useState(""),
     [search, setSearch] = useState(""),
+    [excludePaid, setExcludePaid] = useState(true),
     [selected, setSelected] = useState<string[]>([]),
-    [preview, setPreview] = useState(contacts[0]),
+    [preview, setPreview] = useState(contacts.find((c) => !c.payment)),
     [busy, setBusy] = useState(false),
     [states, setStates] = useState<Record<string, string>>({});
   const stop = useRef(false);
@@ -52,7 +53,8 @@ export default function Composer({
       setBusy(false);
     }
   }
-  const visible = contacts.filter((c) =>
+  const outstanding = contacts.filter((c) => !c.payment);
+  const visible = (excludePaid ? outstanding : contacts).filter((c) =>
     [c.team, c.leader, c.email]
       .join(" ")
       .toLowerCase()
@@ -67,6 +69,10 @@ export default function Composer({
           " individual emails from " +
           sender +
           "?\n\n" +
+          (excludePaid
+            ? "Skip teams in review or paid."
+            : "Include selected teams even if in review or paid.") +
+          "\n" +
           draft.subject +
           "\n\n" +
           selected.join(", "),
@@ -76,13 +82,17 @@ export default function Composer({
     stop.current = false;
     setBusy(true);
     setNotice("");
-    let sent = 0;
+    let sent = 0,
+      skipped = 0,
+      duplicates = 0;
     try {
       for (const team of selected) {
         if (stop.current) break;
-        const status = await sendOne(team, draft);
+        const status = await sendOne(team, draft, excludePaid);
         setStates((s) => ({ ...s, [team]: status }));
-        if (status !== "Sent" && status !== "Duplicate skipped") {
+        if (status === "Payment skipped") skipped++;
+        else if (status === "Duplicate skipped") duplicates++;
+        else if (status !== "Sent") {
           setNotice(
             team +
               " · " +
@@ -95,9 +105,8 @@ export default function Composer({
         if (status === "Sent") sent++;
       }
       setNotice(
-        sent +
-          " sent. " +
-          (stop.current ? "Stopped." : "Duplicates skipped automatically."),
+        `${sent} sent · ${skipped} in review or paid · ${duplicates} duplicates skipped` +
+          (stop.current ? " · Stopped" : ""),
       );
     } catch {
       setNotice(
@@ -128,6 +137,31 @@ export default function Composer({
       <div className="mailgrid">
         <section>
           <h2>Recipients</h2>
+          <label className="payment-filter">
+            <input
+              type="checkbox"
+              checked={excludePaid}
+              disabled={busy}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setExcludePaid(checked);
+                if (checked) {
+                  setSelected((prev) =>
+                    prev.filter((team) =>
+                      outstanding.some((c) => c.team === team),
+                    ),
+                  );
+                  if (preview?.payment) setPreview(outstanding[0]);
+                } else if (!preview) setPreview(contacts[0]);
+              }}
+            />
+            Skip teams in review or paid
+          </label>
+          <p>
+            {excludePaid
+              ? `${outstanding.length} eligible · ${contacts.length - outstanding.length} excluded`
+              : "All payment statuses included"}
+          </p>
           <input
             type="search"
             placeholder="Search teams, leaders or email"
@@ -137,7 +171,7 @@ export default function Composer({
           />
           <div className="mailrow">
             <button
-              disabled={busy}
+              disabled={busy || !visible.length}
               onClick={() =>
                 setSelected([
                   ...new Set([...selected, ...visible.map((c) => c.team)]),
@@ -173,6 +207,11 @@ export default function Composer({
                   <b>{c.team}</b>
                   {c.leader}
                   <small>{c.email}</small>
+                  {c.payment && (
+                    <small>
+                      {c.payment === "Review" ? "In review" : "Paid"}
+                    </small>
+                  )}
                   <small>
                     {states[c.team] ||
                       (c.state ? c.state + " · " + c.subject : "")}
@@ -257,7 +296,7 @@ export default function Composer({
         </section>
         <section>
           <h2>Live preview</h2>
-          {rendered && (
+          {preview && rendered && (
             <>
               <strong>{rendered.subject}</strong>
               <p>To {preview.email}</p>

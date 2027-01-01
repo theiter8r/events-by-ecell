@@ -10,6 +10,7 @@ export type Contact = {
   team: string;
   leader: string;
   email: string;
+  payment: "Confirmed" | "Review" | null;
   state: string | null;
   subject: string | null;
 };

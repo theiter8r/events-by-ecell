@@ -3,15 +3,25 @@ import { createHash } from "node:crypto";
 import { deliver, draftSchema, message, unlock } from "./server";
 import { personalize, type initial } from "./invitation";
 
+// Both recipient queries alias singularity_contacts as c.
+export const paymentStatus = `(select p.state from singularity_payments p
+  where p.team=c.team and p.state in ('Review','Confirmed')
+  order by p.state limit 1)`;
+
 // Called only after admin or scheduled job authorization.
-export async function deliverInvitation(team: string, draft: typeof initial) {
+export async function deliverInvitation(
+  team: string,
+  draft: typeof initial,
+  excludePaid = true,
+) {
   const parsed = draftSchema.safeParse(draft);
   if (!parsed.success || typeof team !== "string") return "Invalid draft";
   const [row] = await query(
-    `select c.*,t.original->>0 as leader,t.code_hash from singularity_contacts c join singularity_teams t on t.name=c.team where c.team=$1`,
+    `select c.*,${paymentStatus} as payment,t.original->>0 as leader,t.code_hash from singularity_contacts c join singularity_teams t on t.name=c.team where c.team=$1`,
     [team],
   );
   if (!row) return "Unknown team";
+  if (excludePaid && row.payment) return "Payment skipped";
   const { subject, html } = personalize(
     parsed.data,
     row,

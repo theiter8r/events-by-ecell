@@ -34,3 +34,45 @@ test("only definite failures can be retried", () => {
   assert.equal(failure({ code: "ETIMEDOUT" }), "Check Gmail");
   assert.equal(failure(new Error("socket closed")), "Check Gmail");
 });
+
+import { demo, hostedDemo, query } from "../app/db";
+import { deliverInvitation, paymentStatus } from "../app/admin/email/delivery";
+
+test(
+  "reminders skip teams entering review or confirmed after selection",
+  { skip: !demo || hostedDemo },
+  async () => {
+    const team = "Reminder fixture";
+    await query(
+      "insert into singularity_teams(name,original,code_hash) values ($1,'[\"A\",\"B\"]','fixture')",
+      [team],
+    );
+    await query(
+      "insert into singularity_contacts values ($1,'fixture@example.org','unused')",
+      [team],
+    );
+    await query(
+      "insert into singularity_payments(id,team,state,amount) values ('fixture',$1,'Pending',1000)",
+      [team],
+    );
+    for (const state of ["Pending", "Failed", "Review", "Confirmed"]) {
+      await query("update singularity_payments set state=$1 where team=$2", [
+        state,
+        team,
+      ]);
+      const [row] = await query(
+        `select ${paymentStatus} as payment from singularity_contacts c where team=$1`,
+        [team],
+      );
+      const skip = state === "Review" || state === "Confirmed";
+      assert.equal(row.payment, skip ? state : null);
+      if (skip)
+        assert.equal(await deliverInvitation(team, initial), "Payment skipped");
+    }
+    assert.equal(
+      (await query("select team from singularity_mail where team=$1", [team]))
+        .length,
+      0,
+    );
+  },
+);

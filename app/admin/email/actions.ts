@@ -18,7 +18,11 @@ export async function sendTest(draft: typeof initial) {
     message(process.env.SMTP_USER!, { subject: "[Test] " + subject, html }),
   );
 }
-export async function sendOne(team: string, draft: typeof initial) {
+export async function sendOne(
+  team: string,
+  draft: typeof initial,
+  excludePaid = true,
+) {
   if (!enabled() || !(await identity()).admin) return "Locked";
-  return deliverInvitation(team, draft);
+  return deliverInvitation(team, draft, excludePaid !== false);
 }
