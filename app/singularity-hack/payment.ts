@@ -30,3 +30,16 @@ export async function reconcileTeam(id: string) {
     );
   }
 }
+
+// Only submitted manual payments can be decided, and only once.
+export async function decidePayment(
+  id: string,
+  state: "Confirmed" | "Failed",
+  reviewer: string,
+) {
+  const rows = await query(
+    "update singularity_payments set state=$2,reviewed_by=$3,reviewed_at=now() where id=$1 and method='manual' and state='Review' returning id",
+    [id, state, reviewer],
+  );
+  return rows.length === 1;
+}

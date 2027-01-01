@@ -40,6 +40,16 @@ Use [the three-person demo](http://localhost:3000/singularity-hack?demo=3) or [t
 
 For a private event, apply `singularity.sql` to the event database. The seed script expects 65 lines in `private/rosters.txt`, each with a team name and two to four member names separated by vertical bars. Run `node scripts/seed-singularity.mjs` once, then apply the generated `private/teams.sql` to the database. Share each code from `private/team-codes.csv` only with its team. Keep the entire private directory out of Git and deployments.
 
+### Payment sheet
+
+`scripts/singularity-sheet.gs` connects a Google Sheet to `/api/singularity-sheet`. It needs no Google Cloud credentials.
+
+1. Set SHEET_SYNC_KEY in Vercel to a random value of at least 32 characters, then deploy.
+2. In a dedicated sheet, open Extensions → Apps Script and paste in the script. Under Project Settings → Script Properties, set SHEET_SYNC_KEY to the same value and SITE_URL to the canonical HTTPS origin.
+3. Run `setup` once from one account and approve access. It creates the Payments tab and its triggers.
+
+Change a status from Review to Confirmed or Failed, one cell at a time. Other changes are reverted. Confirming or rejecting is final, and rejecting releases the spot. The sheet refreshes every five minutes or from Singularity → Sync now. Every editor can decide payments and read the key, so restrict edit access. To revoke access, change the key in Vercel and redeploy.
+
 ## Deployment
 
 The production branch is `main`. Configure secrets in Vercel environment settings. Keep local overrides in `.env.local` and never commit credentials or participant data.

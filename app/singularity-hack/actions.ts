@@ -1,5 +1,5 @@
 "use server";
-import { reconcileTeam } from "./payment";
+import { decidePayment, reconcileTeam } from "./payment";
 import { scrypt, randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 const derive = promisify(scrypt);
@@ -221,10 +221,7 @@ export async function reviewPayment(data: FormData) {
   const state = data.get("decision");
   if (state !== "Confirmed" && state !== "Failed")
     throw Error("Invalid decision");
-  await query(
-    "update singularity_payments set state=$2,reviewed_by=$3,reviewed_at=now() where id=$1 and method='manual' and state='Review'",
-    [String(data.get("id")), state, (await identity()).email],
-  );
+  await decidePayment(String(data.get("id")), state, (await identity()).email);
   revalidatePath("/singularity-hack");
   revalidatePath("/manage");
   revalidatePath("/admin");
